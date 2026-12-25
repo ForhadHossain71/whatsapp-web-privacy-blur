@@ -13,7 +13,8 @@
     // Chat list, search results, archived chats, member lists, forward dialog.
     const ROW = [
         '[data-testid^="list-item-"]',            // [code]
-        '[data-testid="cell-frame-container"]',   // [code]
+        // The "Archived" button is built like a chat row but names no one.
+        '[data-testid="cell-frame-container"]:not([data-testid="chatlist-panel-archived-button"] *)', // [code]
         '#pane-side [role="row"]',                // [code]
         '#pane-side [role="listitem"]',
     ];
@@ -36,6 +37,8 @@
         '[data-testid="media-caption-input-container"]',       // [code]
         '#main footer [contenteditable="true"]',
         '#side [contenteditable="true"]',
+        '#side [role="textbox"]',
+        '#side input:not([type="checkbox"], [type="radio"])',
     ];
 
     const QUOTED = '[data-testid="quoted-message"]';           // [code]
@@ -46,6 +49,15 @@
 
     // Never treat these as private text.
     const CONTROLS = ["button", "nav", '[role="menu"]', '[role="tablist"]', '[role="tooltip"]'];
+
+    // WhatsApp's own app lock page: picture, nickname, text, password. Only the
+    // picture and the nickname are ever touched. [code]
+    const LOCK = '[data-testid="lock-screen-landing-window"]';
+    const lockName = [
+        `${LOCK} main span[title]`,
+        `${LOCK} main > div:not(:has(span[title])) > :nth-child(2):not(:has(input, button))`,
+    ];
+    const lockPicture = `${LOCK} main > div > :first-child:not(:has(input, button, span[title]))`;
 
     const BOXES = [ROW, BUBBLE, HEADER].flat();
     const lineWithoutBubble = `${any(MSG_ROW)}:not(:has(${BUBBLE}))${outside(MSG_ROW)}`;
@@ -97,14 +109,16 @@
     };
 
     globalThis.WPPSelectors = {
-        full, fullMedia, custom, customMedia,
+        full, fullMedia, custom, customMedia, lockName, lockPicture,
         ROW: outermost(ROW),
         BUBBLE,
         MSG_ROW: any(MSG_ROW),
-        SKIP_TEXT: [...BOXES, ...TYPING, ...CONTROLS, HEADER_BAR, ...TEXT, "footer", "svg", "script", "style"].join(", "),
+        SKIP_TEXT: [...BOXES, ...TYPING, ...CONTROLS, HEADER_BAR, ...TEXT, "svg", "script", "style"].join(", "),
         TEXT_REGIONS: '#main, [data-testid="drawer-right"]',
-        // Signed-in app, or the public sign-in page (nothing private there).
+        // Signed-in app, WhatsApp's app lock (its password box must stay usable), or
+        // the public sign-in page, where nothing is private.
         APP: '#pane-side, #main, #side, [data-testid^="navbar-item"]',
+        LOCK: `${LOCK}, #app [data-testid="password-input"], #app input[type="password"]`,
         LOGIN: '[data-ref], [data-testid="link-device-qr-code"], [data-testid^="link_device"]',
     };
 })();

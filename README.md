@@ -56,6 +56,8 @@ and from anyone watching your shared screen.
 | 👀 | **Peek your way** | On hover, after a short hover, with <kbd>Alt</kbd>, or never. |
 | ⏱️ | **Automatic** | Mask when idle or when you leave the window. Pause for 10 minutes when you need to. |
 | ⌨️ | **Shortcuts** | <kbd>Alt</kbd>+<kbd>X</kbd> masking, <kbd>Alt</kbd>+<kbd>P</kbd> Presentation Mode, <kbd>Alt</kbd>+<kbd>C</kbd> cover. |
+| 🔐 | **Playful lock screen** | On WhatsApp's app lock page, your nickname is masked and your picture plays a small animation. The password box is never touched. |
+| ❄️ | **Winter snow** | Light snow in the popup and settings during winter in your region. Can be turned off. |
 | 🌗 | **Themes and languages** | System, light and dark. English and Bangla. |
 | 🛡️ | **Privacy-first** | Plain JavaScript. No trackers, no network requests. Settings stay on your computer. |
 

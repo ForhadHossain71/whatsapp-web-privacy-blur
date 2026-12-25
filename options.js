@@ -1,5 +1,5 @@
-const { CATEGORIES, load, onChange, validate } = WPPSettings;
-const { $, t, icon, translate, save, toast } = WPPUI;
+const { CATEGORIES, load, onChange, isWinter, validate } = WPPSettings;
+const { $, t, icon, translate, save, toast, snow } = WPPUI;
 
 let settings = validate({});
 
@@ -49,6 +49,8 @@ $("sections").innerHTML =
             id: "lang", iconName: "globe", desc: null,
             control: `<select id="lang" ${named("lang", false)}><option value="auto" data-t="lang_auto"></option><option value="en" lang="en">English</option><option value="bn" lang="bn">বাংলা</option></select>`,
         }) +
+        toggle("lockFun", { iconName: "avatars" }) +
+        select("winter", ["auto", "on", "off"], "winter", { iconName: "snow" }) +
         `<div class="foot-row"><button type="button" class="small-btn" id="resetBtn" data-t="reset"></button></div>`);
 
 $("version").textContent = chrome.runtime.getManifest().version;
@@ -58,6 +60,7 @@ let commands = [];
 function draw() {
     WPPTheme.set(settings.theme);
     translate(settings.lang);
+    snow(document.body, isWinter(settings), 46);
     const full = settings.mode === "full" || settings.presentation;
     $("everything").checked = full;
     $("everything").disabled = settings.presentation;
@@ -68,8 +71,8 @@ function draw() {
         $(c).disabled = full;
         $(`row-${c}`).classList.toggle("disabled", full);
     }
-    for (const k of ["enabled", "presentation", "hideTitle", "awayOnBlur"]) $(k).checked = settings[k];
-    for (const k of ["peek", "idleSeconds", "theme", "lang", "strength"]) $(k).value = String(settings[k]);
+    for (const k of ["enabled", "presentation", "hideTitle", "awayOnBlur", "lockFun"]) $(k).checked = settings[k];
+    for (const k of ["peek", "idleSeconds", "theme", "lang", "winter", "strength"]) $(k).value = String(settings[k]);
     $("demo").classList.toggle("masked", settings.enabled);
     $("demo").dataset.peek = settings.presentation ? "hold" : settings.peek;
     $("demo").style.setProperty("--demo-blur", `${settings.strength}px`);
@@ -81,11 +84,11 @@ const change = async (patch, message = "saved") => {
     if (next) { settings = next; draw(); toast(message); }
 };
 
-for (const k of [...CATEGORIES, "hideTitle", "awayOnBlur"]) $(k).addEventListener("change", (e) => change({ [k]: e.target.checked }));
+for (const k of [...CATEGORIES, "hideTitle", "awayOnBlur", "lockFun"]) $(k).addEventListener("change", (e) => change({ [k]: e.target.checked }));
 $("enabled").addEventListener("change", (e) => change(e.target.checked ? { enabled: true, pausedUntil: 0 } : { enabled: false, presentation: false }));
 $("presentation").addEventListener("change", (e) => change(e.target.checked ? { presentation: true, enabled: true, pausedUntil: 0 } : { presentation: false }));
 $("everything").addEventListener("change", (e) => change({ mode: e.target.checked ? "full" : "custom" }));
-for (const k of ["peek", "theme", "lang"]) $(k).addEventListener("change", (e) => change({ [k]: e.target.value }));
+for (const k of ["peek", "theme", "lang", "winter"]) $(k).addEventListener("change", (e) => change({ [k]: e.target.value }));
 $("idleSeconds").addEventListener("change", (e) => change({ idleSeconds: Number(e.target.value) }));
 $("strength").addEventListener("input", (e) => $("demo").style.setProperty("--demo-blur", `${e.target.value}px`));
 $("strength").addEventListener("change", (e) => change({ strength: Number(e.target.value) }));

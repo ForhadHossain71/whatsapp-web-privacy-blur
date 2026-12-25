@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Peek modes, blur strength, hidden tab title, and masking when idle or away.
 - Shortcuts: Alt+X, Alt+P and Alt+C.
 - Bangla interface and system theme.
+- App lock page: masked nickname and an animated profile picture.
+- Light popup animations, and winter snow that follows the seasons of your region.
 - Automated tests.
 
 ### Changed
@@ -27,6 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - Content could be readable while the page loaded, or while messages kept arriving.
 - Outdated WhatsApp selectors.
+- WhatsApp's app lock page stayed blurred, so the password box could not be read.
+- Unknown text already on the page, such as the message box hint, was not masked.
 - The popup said "You're protected" without checking the page.
 - "Disable Blur" left single categories blurred.
 - Locked switches could still be changed with the keyboard. Low text contrast.
@@ -55,6 +59,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - First release: blur names, messages and media on WhatsApp Web with hover to reveal.
 
-[Unreleased]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/compare/v2.0.0...HEAD
-[2.1.0]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/releases/tag/v2.1.0
 [2.0.0]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/releases/tag/v2.0.0

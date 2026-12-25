@@ -16,7 +16,8 @@
                 radial-gradient(ellipse 700px 420px at 15% -10%, color-mix(in srgb, var(--accent) 9%, transparent), transparent),
                 var(--bg);
         }
-        .page { width: 100%; max-width: 580px; }
+        body > .snow { position: fixed; --fall: 100vh; }
+        .page { position: relative; width: 100%; max-width: 580px; animation: rise 0.35s ease-out; }
         .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
         .logo { width: 44px; height: 44px; border-radius: 13px; }
         .logo svg { width: 22px; height: 22px; }

@@ -45,6 +45,8 @@ const msg = (text = "secret message", extra = "") => `<div role="row"><div data-
 const app = () => `
 <nav><button data-testid="navbar-item-chats" data-control>Chats</button></nav>
 <div id="side"><header><button data-control>New chat</button></header>
+  <button data-testid="chatlist-panel-archived-button"><div data-testid="cell-frame-container"><div role="group"><div data-testid="cell-frame-title"><span data-control>Archived</span></div></div></div></button>
+  <input type="text" value="secret typed search" data-private="typing">
   <div data-testid="search-input" contenteditable="true"><p data-private="typing">secret search</p></div>
   <div id="pane-side">${Array.from({ length: 6 }, (_, i) => row(i)).join("")}</div></div>
 <div id="main" data-testid="conversation-panel-wrapper">
@@ -55,13 +57,20 @@ const app = () => `
   <div id="log"><div role="row"><div><span data-private="messages">Ann added Bob</span></div></div>
     ${msg("first")}${msg("reply", '<div data-testid="quoted-message"><span data-private="messages">quoted secret</span></div>')}
     ${msg("photo", `<img class="pic" data-private="media" src="${PIC}">`)}</div>
-  <footer><button data-control>Emoji</button><div data-testid="conversation-compose-box-input" contenteditable="true"><p data-private="typing">secret draft</p></div><button data-control>Send</button></footer>
+  <footer><button data-control>Emoji</button><div data-testid="compose-box"><div data-private="messages">Message Person 0</div></div><div data-testid="conversation-compose-box-input" contenteditable="true"><p data-private="typing">secret draft</p></div><button data-control>Send</button></footer>
 </div>`;
 const login = () => `<div data-testid="link-device-qr-code" data-ref="x"><canvas data-control width="228" height="228" aria-label="Scan this QR code to link a device" role="img"></canvas></div><h1 data-control>Scan to log in</h1>`;
 const $app = document.getElementById("app");
 const kind = new URLSearchParams(location.search).get("page") || "app";
 if (kind === "app") $app.innerHTML = app();
 if (kind === "login") $app.innerHTML = login();
+const lock = () => `<div data-testid="lock-screen-landing-window" style="flex:1"><div data-control>WhatsApp</div><div><main style="width:420px;margin:30px auto"><div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+<div id="lockpic"><img width="82" height="82" style="border-radius:50%;display:block" src="${PIC.replace("red", "%237aa7d9")}"></div>
+<div style="height:26px"><span title="Nick Name" data-private="names" id="nick">Nick Name</span></div><div data-control>App lock is on. Enter your password.</div>
+<div data-testid="password-input" data-control><input type="password" data-control placeholder="Enter password"></div><div><button data-testid="unlock-button" data-control>Unlock</button></div><div data-control>Forgot password?</div></div></main></div></div>`;
+if (kind === "lock") $app.innerHTML = lock();
+window.unlock = () => { $app.innerHTML = app(); };
+window.lockNow = () => { $app.innerHTML = lock(); };
 if (kind === "odd") $app.innerHTML = `<section><p data-private="messages">redesigned page with a secret</p></section>`;
 if (kind === "slow") setTimeout(() => { $app.innerHTML = app(); }, 700);
 </script>

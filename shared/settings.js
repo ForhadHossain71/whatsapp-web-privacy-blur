@@ -26,6 +26,8 @@
         idleSeconds: [0, oneOf(0, 30, 60, 300, 900)],
         theme: ["system", oneOf("system", "light", "dark")],
         lang: ["auto", oneOf("auto", "en", "bn")],
+        lockFun: [true, bool],
+        winter: ["auto", oneOf("auto", "on", "off")],
     };
 
     // Missing or damaged values fall back to the default, and defaults mask.
@@ -102,6 +104,14 @@
         };
     }
 
+    // Snow in the popup and settings page. "auto" follows the seasons: December to
+    // February, or June to August in the south. The region comes from the computer's
+    // time zone, so no location permission or network request is needed.
+    const SOUTH = new RegExp("^(Australia|Antarctica)/|^America/(Argentina/|Buenos_Aires|Sao_Paulo|Santiago|Punta_Arenas|Coyhaique|Montevideo|Asuncion|La_Paz|Lima|Campo_Grande|Cuiaba)"
+        + "|^Africa/(Johannesburg|Maseru|Mbabane|Maputo|Harare|Gaborone|Windhoek|Lusaka)|^Indian/(Antananarivo|Mauritius|Reunion)|^Pacific/(Auckland|Chatham|Noumea|Norfolk)|^Atlantic/Stanley");
+    const isWinter = (s, date = new Date(), zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "") =>
+        s.winter === "on" || (s.winter === "auto" && (SOUTH.test(zone) ? [5, 6, 7] : [11, 0, 1]).includes(date.getMonth()));
+
     const actions = {
         toggleMasking: (s) => (s.enabled && !isPaused(s)
             ? { enabled: false, presentation: false, pausedUntil: 0 }
@@ -113,5 +123,5 @@
         pause: (minutes) => () => ({ pausedUntil: Date.now() + minutes * 60000, presentation: false }),
     };
 
-    globalThis.WPPSettings = { KEY, CATEGORIES, validate, fromV2, load, update, onChange, isPaused, effective, actions };
+    globalThis.WPPSettings = { KEY, CATEGORIES, validate, fromV2, load, update, onChange, isPaused, effective, isWinter, actions };
 })();

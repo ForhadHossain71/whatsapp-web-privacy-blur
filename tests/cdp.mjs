@@ -87,7 +87,7 @@ export async function launch({ args = [] } = {}) {
             send("Browser.close").catch(() => {});
             await Promise.race([gone, sleep(4000).then(() => proc.kill())]);
             await sleep(300);
-            try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {}
+            try { rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch {}
         },
     };
 }

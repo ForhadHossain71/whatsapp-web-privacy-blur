@@ -41,6 +41,7 @@
             "data-wpp-peek": on ? eff.peek : null,
             "data-wpp-present": on && eff.presentation ? "" : null,
             "data-wpp-hold": holding ? "" : null,
+            "data-wpp-fun": on && settings.lockFun ? "" : null,
             "data-wpp-layout": layout || null,
             "data-wpp-cover": eff.cover ? COVER_TEXT[bn ? "bn" : "en"] : null,
         };
@@ -54,20 +55,22 @@
         if (root.style.getPropertyValue("--wpp-blur") !== blur) root.style.setProperty("--wpp-blur", blur);
     }
 
+    let scanned = "";   // empty, so content already on the page is scanned at start
     function apply() {
-        const before = eff.mode + eff.categories;
+        const before = scanned;
         eff = effective(settings, { away });
         writeFlags();
         hideTitle();
         clearTimeout(pauseTimer);
         if (isPaused(settings)) pauseTimer = setTimeout(apply, Math.min(settings.pausedUntil - Date.now() + 50, 2 ** 31 - 1));
-        if (before !== eff.mode + eff.categories) document.querySelectorAll(SEL.TEXT_REGIONS).forEach(coverLooseText);
+        scanned = eff.mode + eff.categories;
+        if (before !== scanned) document.querySelectorAll(SEL.TEXT_REGIONS).forEach(coverLooseText);
         scheduleCheck(0);
     }
 
     // ---- Page recognition -----------------------------------------------
     function detectLayout() {
-        const next = document.querySelector(SEL.APP) ? "app" : document.querySelector(SEL.LOGIN) ? "login" : layout;
+        const next = document.querySelector(SEL.APP) ? "app" : document.querySelector(SEL.LOCK) ? "lock" : document.querySelector(SEL.LOGIN) ? "login" : layout;
         if (next !== layout) { layout = next; writeFlags(); }
     }
 
@@ -158,7 +161,7 @@
         const result = { items: 0, masked: 0 };
         const walker = document.createTreeWalker(region, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (n) => {
             if (n.nodeType === Node.TEXT_NODE) return n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-            return n.matches("button, svg, footer, nav, script, style") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+            return n.matches("button, svg, nav, script, style") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
         });
         for (let seen = 0; seen < 1500 && result.items < 300 && walker.nextNode(); seen++) {
             const el = walker.currentNode.parentElement;
@@ -194,7 +197,7 @@
         if (eff.cover) return as("covered");
         if (eff.paused) return { ...as("paused"), pausedUntil: settings.pausedUntil };
         if (eff.mode === "off") return as("off");
-        if (layout === "login") return as("login");
+        if (layout === "login" || layout === "lock") return as(layout);
         if (layout !== "app") return as(Date.now() - startedAt > LAYOUT_TIMEOUT ? "unknown" : "applying");
         base.coverage = measure();
         const { list, chat } = base.coverage;

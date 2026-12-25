@@ -275,6 +275,21 @@ kbd {
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.error { background: #be123c; }
 
+/* Motion */
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pop { 50% { transform: scale(1.25); } }
+
+/* Winter */
+.snow { position: absolute; inset: 0; overflow: hidden; pointer-events: none; --flake: #a9bdf5; }
+:root[data-theme="dark"] .snow { --flake: #dbe6ff; }
+.snow i { position: absolute; top: 0; border-radius: 50%; background: var(--flake); animation: fall linear infinite; }
+@keyframes fall {
+    from { transform: translate(0, -10px); }
+    50% { transform: translate(var(--drift), calc(var(--fall) / 2)); }
+    to { transform: translate(0, var(--fall)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .snow { display: none; }
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }

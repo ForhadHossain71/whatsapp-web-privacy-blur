@@ -92,6 +92,45 @@ css += rules('[data-wpp-mode="custom"][data-wpp-on~="media"]:not([data-wpp-on~="
 css += rules('[data-wpp-mode="custom"][data-wpp-on~="media"]', elsewhere, "media");
 css += rules('[data-wpp-mode="custom"][data-wpp-on~="avatars"]', S.customMedia.avatars, "media");
 
+css += `
+/* App lock page. The nickname has no peek, and its tooltip is off too. */
+${S.lockName.map((s) => `html[data-wpp-on~="names"] ${s}`).join(",\n")} {
+    filter: blur(max(9px, var(--wpp-blur))) !important;
+    pointer-events: none !important;
+    user-select: none !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+    html[data-wpp-fun] ${S.lockPicture} { position: relative; animation: wpp-play 9s ease-in-out infinite; }
+    html[data-wpp-fun] ${S.lockPicture}::after {
+        content: "";
+        position: absolute;
+        inset: -7px;
+        border: 3px dashed #7c5cf0;
+        border-radius: 50%;
+        pointer-events: none;
+        animation: wpp-ring 12s linear infinite;
+    }
+}
+@keyframes wpp-ring { to { transform: rotate(360deg); } }
+@keyframes wpp-play {
+    0%, 100% { transform: none; }
+    6% { transform: translateY(-16px) scale(.96, 1.06); }
+    11% { transform: translateY(0) scale(1.12, .88); }
+    15% { transform: translateY(-6px) scale(.98, 1.03); }
+    19%, 30% { transform: none; }
+    34% { transform: rotate(-14deg); }
+    38% { transform: rotate(12deg); }
+    42% { transform: rotate(-9deg); }
+    46% { transform: rotate(6deg); }
+    50%, 62% { transform: none; }
+    74% { transform: perspective(500px) rotateY(360deg); }
+    74.01%, 84% { transform: none; }
+    88% { transform: scale(1.12); }
+    92% { transform: scale(.97); }
+    95% { transform: scale(1.05); }
+}
+`;
+
 const out = path("content/mask.css");
 if (process.argv.includes("--check")) {
     let now = "";

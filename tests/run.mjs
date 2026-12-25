@@ -45,7 +45,7 @@ if (only === "logic") {
     const ctx = vm.createContext({ chrome: {} });
     vm.runInContext(readFileSync(join(EXT, "shared/settings.js"), "utf8"), ctx);
     vm.runInContext(readFileSync(join(EXT, "shared/strings.js"), "utf8"), ctx);
-    const { validate, fromV2, effective, actions } = ctx.WPPSettings;
+    const { validate, fromV2, effective, isWinter, actions } = ctx.WPPSettings;
     const d = validate({});
     check("defaults mask everything", [d.enabled, d.mode], [true, "full"]);
     check("damaged values fall back to defaults", validate({ enabled: "no", strength: 999, peek: "x", mode: null }), d);
@@ -61,7 +61,11 @@ if (only === "logic") {
     check("turning off and on keeps category choices", effective({ ...off, ...actions.toggleMasking(off) }).categories, ["names"]);
     check("Presentation Mode forces hold to peek", effective({ ...d, presentation: true }).peek, "hold");
     check("away masks even when off", effective({ ...d, enabled: false }, { away: true }).mode, "full");
-    check("English and Bangla have the same strings", Object.keys(ctx.WPPStrings.bn).sort(), Object.keys(ctx.WPPStrings.en).sort());
+    const snowMonths = (zone) => [...Array(12).keys()].filter((m) => isWinter(d, new Date(2026, m, 15), zone));
+    check("snow in Dhaka, London, New York: December to February", ["Asia/Dhaka", "Europe/London", "America/New_York"].map(snowMonths), [[0, 1, 11], [0, 1, 11], [0, 1, 11]]);
+    check("snow in Sydney, Buenos Aires, Johannesburg: June to August", ["Australia/Sydney", "America/Argentina/Buenos_Aires", "Africa/Johannesburg"].map(snowMonths), [[5, 6, 7], [5, 6, 7], [5, 6, 7]]);
+    check("snow ends by itself on 1 March", [isWinter(d, new Date(2027, 1, 28, 23, 59), "Asia/Dhaka"), isWinter(d, new Date(2027, 2, 1), "Asia/Dhaka")], [true, false]);
+    check("snow: always and off", [isWinter({ ...d, winter: "on" }, new Date(2026, 6, 1), "Asia/Dhaka"), isWinter({ ...d, winter: "off" }, new Date(2026, 0, 1), "Asia/Dhaka")], [true, false]);    check("English and Bangla have the same strings", Object.keys(ctx.WPPStrings.bn).sort(), Object.keys(ctx.WPPStrings.en).sort());
     execFileSync(process.execPath, [join(here, "../tools/build.mjs"), "--check"], { stdio: "inherit" });
     finish();
 }
@@ -133,7 +137,7 @@ try {
     check("five reloads: no leak", await page.evaluate("leaks"), []);
     await page.evaluate(`(async()=>{for(let i=0;i<60;i++){log.insertAdjacentHTML('beforeend',msg('live '+i));if(i%3==0)document.getElementById('pane-side').insertAdjacentHTML('afterbegin',row(50+i));log.scrollTop=1e9;await new Promise(r=>setTimeout(r,16))}})()`);
     check("60 fast messages while the page keeps changing: no leak", await page.evaluate("leaks"), []);
-    await page.evaluate(`(async()=>{const r=document.querySelector('[data-testid=cell-frame-container]');r.className='cell recycled';r.querySelector('span[title]').title='New';r.querySelector('span[title]').textContent='Recycled';await new Promise(r=>setTimeout(r,60))})()`);
+    await page.evaluate(`(async()=>{const r=document.querySelector('#pane-side [data-testid=cell-frame-container]');r.className='cell recycled';r.querySelector('span[title]').title='New';r.querySelector('span[title]').textContent='Recycled';await new Promise(r=>setTimeout(r,60))})()`);
     check("recycled row with rewritten classes: no leak", await page.evaluate("leaks"), []);
     await page.evaluate(`(async()=>{document.getElementById('main').remove();await new Promise(r=>setTimeout(r,60));document.getElementById('app').insertAdjacentHTML('beforeend','<div id="main"><header><b data-private="names">Unknown header</b></header><div id="log"><div><p data-private="messages">no known marker</p></div></div></div>');await new Promise(r=>setTimeout(r,60));document.querySelector('#log p').firstChild.data='edited in place';await new Promise(r=>setTimeout(r,60))})()`);
     check("chat rebuilt with no known markers: still masked", await page.evaluate("leaks"), []);
@@ -234,6 +238,31 @@ try {
     await page.goto("?page=login");
     page.url = `${WA}?page=login`;
     check("sign-in page: QR code not masked", [await states(), await controls()], ["login", []]);
+    await page.goto("?page=lock"); page.url = `${WA}?page=lock`;
+    check("app lock: only the nickname is masked, password usable", [await states(), await controls(), await page.evaluate("masked(nick)")], ["lock", [], true]);
+    check("app lock: no nickname visible in any frame of the load", await page.evaluate("leaks"), []);
+    const moving = () => page.evaluate("lockpic.getAnimations({subtree:true}).filter(a=>a.playState==='running').length");
+    check("app lock: picture and ring are moving", await moving(), 2);
+    await move("#nick"); await sleep(120);
+    check("app lock: hover shows neither name nor tooltip", [await shown("#nick"), await page.evaluate("getComputedStyle(nick).pointerEvents")], [false, "none"]);
+    await move(null);
+    await page.evaluate("nick.removeAttribute('title')");
+    check("app lock: nickname masked even if its marker changes", [await shown("#nick"), await controls()], [false, []]);
+    await reset({ lockFun: false });
+    check("app lock: animation can be turned off, name stays masked", [await moving(), await shown("#nick")], [0, false]);
+    await reset({});
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    check("app lock: reduced motion stops the animation", await moving(), 0);
+    await page.send("Emulation.setEmulatedMedia", { features: [] });
+    if (process.argv.includes("--shots")) for (const ms of [0, 550, 3100, 6100]) {
+        await page.evaluate(`lockpic.getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=${ms}})`);
+        mkdirSync(join(here, "shots"), { recursive: true });
+        writeFileSync(join(here, "shots", `lock-${ms}.png`), Buffer.from((await page.send("Page.captureScreenshot", { format: "png", clip: { x: 380, y: 20, width: 440, height: 330, scale: 1 } })).data, "base64"));
+    }
+    await page.evaluate("leaks.length=0,window.expectMasked=()=>true,unlock(),new Promise(r=>setTimeout(r,120))");
+    check("unlocking: masked in every frame", [await states(), await page.evaluate("leaks")], ["active", []]);
+    await page.evaluate("lockNow(),new Promise(r=>setTimeout(r,60))");
+    check("locking again: password box usable", [await states(), await controls()], ["lock", []]);
     await page.goto("?page=odd"); page.url = `${WA}?page=odd`;
     check("unrecognised page: covered, never called active", [await states(), await page.evaluate("[...document.querySelectorAll('[data-private]')].every(masked)")], ["applying", true]);
     page.url = `${WA}?a=1`;
@@ -309,7 +338,17 @@ try {
         await reset({ theme, mode: "custom" }); await sleep(450);
         check(`${name}, ${theme}: contrast 4.5:1 and names on all controls`, await p.evaluate(A11Y), []);
     }
-    await reset({ lang: "bn" }); await sleep(300);
+    const flakes = () => Promise.all([popup, options].map((p) => p.evaluate("[...document.querySelectorAll('.snow i')].filter(e=>e.checkVisibility()).length")));
+    await reset({ winter: "on" }); await sleep(200);
+    check("winter snow shows in popup and settings", await flakes(), (n) => n.every((x) => x > 10));
+    check("snow never blocks a click", await P("(()=>{const r=mainBtn.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===mainBtn})()"));
+    check("no snow on the WhatsApp page", await page.evaluate("document.querySelectorAll('.snow').length"), 0);
+    for (const p of [popup, options]) await p.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    check("reduced motion: no snow", await flakes(), [0, 0]);
+    for (const p of [popup, options]) await p.send("Emulation.setEmulatedMedia", { features: [] });
+    await reset({ winter: "off" }); await sleep(200);
+    check("snow can be turned off", await flakes(), [0, 0]);
+    await reset({ lang: "bn", winter: "on" }); await sleep(300);
     check("Bangla: popup text and size", [await P("document.documentElement.lang"), await P("document.documentElement.scrollHeight<=600"), await P("document.documentElement.scrollWidth<=330")], ["bn", true, true]);
     await options.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(200);
     check("settings page: no sideways scroll at 360 px", await options.evaluate("document.documentElement.scrollWidth<=360"));
@@ -320,8 +359,8 @@ try {
         const dir = join(here, "shots"); mkdirSync(dir, { recursive: true });
         const shot = async (p, name) => writeFileSync(join(dir, `${name}.png`), Buffer.from((await p.send("Page.bringToFront").then(() => sleep(400)).then(() => p.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true }))).data, "base64"));
         await options.send("Emulation.setDeviceMetricsOverride", { width: 900, height: 1650, deviceScaleFactor: 1, mobile: false });
-        await reset({ theme: "light" }); await P("refresh()"); await sleep(400); await shot(popup, "popup-light"); await shot(options, "settings-light"); await shot(page, "page-everything");
-        await reset({ theme: "dark", mode: "custom", media: false, lang: "bn" }); await P("refresh()"); await sleep(400); await shot(popup, "popup-dark-bn"); await shot(options, "settings-dark-bn");
+        await reset({ theme: "light", winter: "on" }); await P("refresh()"); await sleep(400); await shot(popup, "popup-light"); await shot(options, "settings-light"); await shot(page, "page-everything");
+        await reset({ theme: "dark", mode: "custom", media: false, lang: "bn", winter: "on" }); await P("refresh()"); await sleep(400); await shot(popup, "popup-dark-bn"); await shot(options, "settings-dark-bn");
         await reset({ presentation: true }); await sleep(200); await shot(page, "page-presentation"); await reset({});
     }
 

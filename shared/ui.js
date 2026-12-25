@@ -22,6 +22,7 @@
         globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>',
         info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
         send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/>',
+        snow: '<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 3.5 12 6l3-2.5M9 20.5 12 18l3 2.5M3.5 11 7 9.3 6.5 5.500M20.5 13 17 14.700l.5 3.800M20.5 11 17 9.300l.5-3.800M3.5 13 7 14.700l-.5 3.8"/>',
         sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
     };
     const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -56,7 +57,25 @@
         catch { toast("saveError", true); onFail?.(); return null; }
     }
 
+    // Decoration only: behind the content, never clickable, hidden from readers.
+    function snow(host, on, count) {
+        const old = host.querySelector(":scope > .snow");
+        if (!on) return old?.remove();
+        if (old) return;
+        const layer = document.createElement("div");
+        layer.className = "snow";
+        layer.setAttribute("aria-hidden", "true");
+        const between = (a, b) => a + Math.random() * (b - a);
+        for (let i = 0; i < count; i++) {
+            const flake = document.createElement("i");
+            const time = between(7, 15), size = between(3, 7);
+            flake.style.cssText = `left:${between(0, 100)}%;width:${size}px;height:${size}px;opacity:${between(0.45, 0.95)};--drift:${between(-26, 26)}px;animation-duration:${time}s;animation-delay:-${between(0, time)}s`;
+            layer.append(flake);
+        }
+        host.prepend(layer);
+    }
+
     document.querySelectorAll("[data-icon]").forEach((el) => el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon)));
 
-    globalThis.WPPUI = { icon, t, translate, toast, save, lang: () => lang, $: (id) => document.getElementById(id) };
+    globalThis.WPPUI = { icon, snow, t, translate, toast, save, lang: () => lang, $: (id) => document.getElementById(id) };
 })();

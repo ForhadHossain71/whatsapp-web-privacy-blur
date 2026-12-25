@@ -1,5 +1,5 @@
-const { CATEGORIES, load, onChange, isPaused, actions, validate } = WPPSettings;
-const { $, t, icon, translate, save } = WPPUI;
+const { CATEGORIES, load, onChange, isPaused, isWinter, actions, validate } = WPPSettings;
+const { $, t, icon, translate, save, snow } = WPPUI;
 const HOME = "https://web.whatsapp.com/";
 
 let settings = validate({});
@@ -60,6 +60,7 @@ function drawStatus() {
 function draw() {
     WPPTheme.set(settings.theme);
     translate(settings.lang);
+    snow($("hero"), isWinter(settings), 22);
     const on = settings.enabled && !isPaused(settings);
     const full = settings.mode === "full" || settings.presentation;
     $("mainBtn").textContent = t(on ? "turnOff" : "turnOn");

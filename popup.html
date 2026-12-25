@@ -20,6 +20,7 @@
             border-radius: 50%;
             display: grid;
             place-items: center;
+            position: relative;
             color: var(--muted);
             background: var(--surface-2);
             border: 1px solid var(--border);
@@ -83,6 +84,26 @@
         .chip-state { font-size: 10px; font-weight: 700; color: var(--muted); }
         .row { padding: 9px 12px; }
         .footer { margin-top: 8px; }
+
+        /* Short, one-time motion. Winter snow falls behind the status text. */
+        .wrap > * { animation: rise 0.28s ease-out backwards; }
+        .wrap > :nth-child(2) { animation-delay: 0.04s; }
+        .wrap > :nth-child(3) { animation-delay: 0.08s; }
+        .wrap > :nth-child(4) { animation-delay: 0.12s; }
+        .wrap > :nth-child(n+5) { animation-delay: 0.16s; }
+        .hero { position: relative; }
+        .hero > :not(.snow) { position: relative; z-index: 1; }
+        .hero > .snow { --fall: 280px; }
+        .orb::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; }
+        .hero[data-tone="ok"] .orb::after { animation: ring 1.3s ease-out 2; }
+        .hero[data-tone="ok"] .check { stroke-dasharray: 12; animation: draw 0.45s 0.15s ease-out backwards; }
+        .hero[data-tone="warn"] .orb { animation: nudge 0.4s ease-in-out; }
+        .chip[aria-pressed="true"] svg { animation: pop 0.25s ease-out; }
+        .main-btn, .small-btn, .chip { transition: transform 0.12s ease; }
+        .main-btn:active, .small-btn:active, .chip:active:not(:disabled) { transform: scale(0.97); }
+        @keyframes ring { from { opacity: 0.55; transform: scale(1); } to { opacity: 0; transform: scale(1.45); } }
+        @keyframes draw { from { stroke-dashoffset: 12; } }
+        @keyframes nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
     </style>
 </head>
 <body>
