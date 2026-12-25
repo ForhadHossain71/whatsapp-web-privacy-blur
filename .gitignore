@@ -12,3 +12,6 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# Test output
+tests/shots/

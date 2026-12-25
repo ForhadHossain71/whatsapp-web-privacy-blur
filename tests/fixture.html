@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html id="whatsapp-web">
+<head>
+<meta charset="utf-8"><title>(3) Test Person</title>
+<!-- Made-up content. Structure and markers follow WhatsApp Web's public scripts (2026-12-25). -->
+<style>
+body { margin: 0; font: 14px sans-serif; } #app { display: flex; height: 100vh; }
+#side { width: 380px; } #pane-side { height: 560px; overflow: auto; } [role=row], [role=listitem] { display: block; }
+.cell { display: flex; gap: 8px; height: 64px; } .cell img { width: 40px; height: 40px; } #main { flex: 1; } #log { height: 520px; overflow: auto; }
+.pic { width: 120px; height: 80px; } [data-private] { color: #f00; }
+</style>
+<script>
+// Samples every frame, before it is painted, for private items without a mask.
+window.leaks = []; window.frames_ = 0; window.expectMasked = () => true;
+window.masked = (el) => {
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const s = getComputedStyle(n);
+        if (/blur|brightness\(0\)/.test(s.filter) || s.visibility === "hidden" || s.opacity === "0") return true;
+        if (n === el && s.webkitTextFillColor === "rgba(0, 0, 0, 0)") return true;
+        if (n === el && /^(IMG|VIDEO)$/.test(n.tagName) && s.objectPosition.startsWith("-99999px")) return true;
+    }
+    return false;
+};
+(function sample() {
+    window.frames_++;
+    if (window.expectMasked()) for (const el of document.querySelectorAll("[data-private]")) if (!masked(el)) leaks.push(el.dataset.private);
+    requestAnimationFrame(sample);
+})();
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="wa-popovers-bucket"></div>
+<script>
+const PIC = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect width='80' height='80' fill='red'/%3E%3C/svg%3E";
+const row = (i) => `<div data-testid="list-item-${i}" role="listitem"><div data-testid="cell-frame-container" class="cell" role="row">
+  <div><img data-private="avatars" src="${PIC}"></div>
+  <div><div role="gridcell" aria-colindex="2"><div data-testid="cell-frame-title"><span title="Person ${i}" data-private="names">Person ${i}</span></div><div>10:${10 + i}</div></div>
+  <div data-testid="cell-frame-secondary"><span data-testid="last-msg-status" title="secret preview ${i}"><span data-private="previews">secret preview ${i}</span></span></div></div>
+</div></div>`;
+let id = 0;
+const msg = (text = "secret message", extra = "") => `<div role="row"><div data-testid="conv-msg-${++id}" data-id="${id}">
+  <div data-testid="msg-container"><span data-testid="author" data-private="names">Author ${id}</span>${extra}
+  <div class="copyable-text" data-pre-plain-text="[x]"><span class="selectable-text copyable-text" data-private="messages">${text}</span></div><span>10:0${id % 10}</span></div></div></div>`;
+const app = () => `
+<nav><button data-testid="navbar-item-chats" data-control>Chats</button></nav>
+<div id="side"><header><button data-control>New chat</button></header>
+  <div data-testid="search-input" contenteditable="true"><p data-private="typing">secret search</p></div>
+  <div id="pane-side">${Array.from({ length: 6 }, (_, i) => row(i)).join("")}</div></div>
+<div id="main" data-testid="conversation-panel-wrapper">
+  <header data-testid="conversation-header"><div data-testid="conversation-info-header"><img width="40" height="40" data-private="avatars" src="${PIC}">
+    <div data-testid="conversation-info-header-chat-title-name"><span title="Person 0" data-private="names">Person 0</span></div>
+    <div data-testid="chat-subtitle"><span title="Ann, Bob" data-private="names">Ann, Bob</span></div></div>
+    <button data-control>Menu</button></header>
+  <div id="log"><div role="row"><div><span data-private="messages">Ann added Bob</span></div></div>
+    ${msg("first")}${msg("reply", '<div data-testid="quoted-message"><span data-private="messages">quoted secret</span></div>')}
+    ${msg("photo", `<img class="pic" data-private="media" src="${PIC}">`)}</div>
+  <footer><button data-control>Emoji</button><div data-testid="conversation-compose-box-input" contenteditable="true"><p data-private="typing">secret draft</p></div><button data-control>Send</button></footer>
+</div>`;
+const login = () => `<div data-testid="link-device-qr-code" data-ref="x"><canvas data-control width="228" height="228" aria-label="Scan this QR code to link a device" role="img"></canvas></div><h1 data-control>Scan to log in</h1>`;
+const $app = document.getElementById("app");
+const kind = new URLSearchParams(location.search).get("page") || "app";
+if (kind === "app") $app.innerHTML = app();
+if (kind === "login") $app.innerHTML = login();
+if (kind === "odd") $app.innerHTML = `<section><p data-private="messages">redesigned page with a secret</p></section>`;
+if (kind === "slow") setTimeout(() => { $app.innerHTML = app(); }, 700);
+</script>
+</body>
+</html>

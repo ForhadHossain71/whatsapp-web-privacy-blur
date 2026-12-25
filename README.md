@@ -4,10 +4,10 @@
 
 # WA Privacy Pro
 
-**Blur contact names, messages, photos and videos on WhatsApp Web. Hover to peek.**
+**Mask names, messages, photos and videos on WhatsApp Web, with a live check that it is really on.**
 
-A lightweight, privacy-first Chrome extension that keeps your chats safe from shoulder surfers,<br>
-screen shares, and anyone looking over your shoulder in the office, café or classroom.
+A lightweight, privacy-first Chrome extension that hides your chats from people nearby<br>
+and from anyone watching your shared screen.
 
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-4f46e5?style=for-the-badge&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![Release](https://img.shields.io/github/v/release/ForhadHossain71/whatsapp-web-privacy-blur?style=for-the-badge&color=7c3aed&label=Release)](https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/releases/latest)
@@ -21,7 +21,7 @@ screen shares, and anyone looking over your shoulder in the office, café or cla
 
 <br>
 
-<img src="docs/screenshots/banner.png" alt="WA Privacy Pro popup in light mode, dark mode and the settings view" width="100%">
+<img src="docs/screenshots/banner.png" alt="WA Privacy Pro popup in light mode, and in dark mode with Bangla text" width="100%">
 
 </div>
 
@@ -37,6 +37,7 @@ screen shares, and anyone looking over your shoulder in the office, café or cla
 - [Privacy and permissions](#-privacy-and-permissions)
 - [Browser support](#-browser-support)
 - [Project structure](#-project-structure)
+- [Development](#-development)
 - [Troubleshooting](#-troubleshooting)
 - [Roadmap](#-roadmap)
 - [Contributing](#-contributing)
@@ -47,27 +48,24 @@ screen shares, and anyone looking over your shoulder in the office, café or cla
 
 | | Feature | Description |
 |---|---|---|
-| 🔒 | **One-click protection** | Blur everything on WhatsApp Web with a single button. |
-| 🎚️ | **Fine-grained control** | Choose to blur only **contact names**, **conversation text**, or **photos & videos**. |
-| 👀 | **Hover to peek** | Move your mouse over any blurred item to reveal it, then it hides again. |
-| ⚡ | **Instant updates** | Settings apply live. No page reload needed. |
-| 🌗 | **Light and dark themes** | A clean white interface by default, with a one-tap dark mode. |
-| 🧭 | **Settings inside the popup** | Change everything from the toolbar popup without opening a new tab. |
-| 🪶 | **Lightweight** | Plain JavaScript, no frameworks, no trackers, no external requests. |
-| 🛡️ | **Privacy-first** | Your settings stay in your browser. Nothing is collected or sent anywhere. |
+| 🔎 | **Live check** | The popup and icon show how many visible items are really masked, not just that a switch is on. |
+| 🔒 | **On from the start** | Masking is on after install, and pages stay hidden while they load. |
+| 🖥️ | **Presentation Mode** | Solid masks for screen sharing. Hover shows nothing; hold <kbd>Alt</kbd> to peek. |
+| 🙈 | **Cover now** | Hides the whole page in one click. |
+| 🎚️ | **Fine-grained control** | Names, previews, messages, media, avatars and typing, each on its own. |
+| 👀 | **Peek your way** | On hover, after a short hover, with <kbd>Alt</kbd>, or never. |
+| ⏱️ | **Automatic** | Mask when idle or when you leave the window. Pause for 10 minutes when you need to. |
+| ⌨️ | **Shortcuts** | <kbd>Alt</kbd>+<kbd>X</kbd> masking, <kbd>Alt</kbd>+<kbd>P</kbd> Presentation Mode, <kbd>Alt</kbd>+<kbd>C</kbd> cover. |
+| 🌗 | **Themes and languages** | System, light and dark. English and Bangla. |
+| 🛡️ | **Privacy-first** | Plain JavaScript. No trackers, no network requests. Settings stay on your computer. |
 
 ## 📸 Screenshots
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/popup-off.png" width="220" alt="Protection off"><br><sub><b>Protection off</b></sub></td>
-    <td align="center"><img src="docs/screenshots/popup-partial.png" width="220" alt="Partially protected"><br><sub><b>Partially protected</b></sub></td>
-    <td align="center"><img src="docs/screenshots/popup-on.png" width="220" alt="Fully protected"><br><sub><b>Fully protected</b></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/popup-settings.png" width="220" alt="Settings view inside the popup"><br><sub><b>Settings inside the popup</b></sub></td>
-    <td align="center"><img src="docs/screenshots/popup-dark.png" width="220" alt="Dark mode"><br><sub><b>Dark mode</b></sub></td>
-    <td align="center"><img src="docs/screenshots/options.png" width="220" alt="Full options page"><br><sub><b>Full options page</b></sub></td>
+    <td align="center"><img src="docs/screenshots/popup-active.png" width="240" alt="Popup showing that masking is active"><br><sub><b>Live check</b></sub></td>
+    <td align="center"><img src="docs/screenshots/popup-custom-bangla.png" width="240" alt="Popup in dark mode, in Bangla, with custom choices"><br><sub><b>Custom, dark, Bangla</b></sub></td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="240" alt="Settings page"><br><sub><b>Settings</b></sub></td>
   </tr>
 </table>
 
@@ -95,45 +93,50 @@ Then follow steps 3 to 6 above and select the cloned `whatsapp-web-privacy-blur`
 
 ### Updating
 
-Download the new release (or run `git pull`), then click the **↻ reload** icon on the extension card in `chrome://extensions`, and refresh your WhatsApp Web tab.
+Download the new release (or run `git pull`), then click the **↻ reload** icon on the extension card in `chrome://extensions`. Open WhatsApp Web tabs are protected again by themselves.
 
 ## 🧑‍💻 How to use
 
-1. Open [web.whatsapp.com](https://web.whatsapp.com) and sign in as usual.
-2. Click the **WA Privacy Pro** icon in your toolbar.
-3. Press **Enable Blur** to hide everything, or tap the **Names / Messages / Media** tiles to blur only what you need.
-4. Hover over anything blurred to take a quick look.
-5. Click the ⚙️ gear for detailed settings, or the 🌙 moon to switch themes.
+1. Open [web.whatsapp.com](https://web.whatsapp.com) and sign in as usual. Masking is already on.
+2. Click the **WA Privacy Pro** icon to see whether it is working in this tab.
+3. Choose **Everything**, or **Custom** to pick single items.
+4. Before sharing your screen, turn on **Presentation Mode**.
 
-| Popup state | Meaning |
+| Icon | Meaning |
 |---|---|
-| 🛡️ **Protection off** | Nothing is blurred. |
-| 🟠 **Partially protected** | Some categories are blurred. |
-| 🟣 **You're protected** | Everything is blurred. |
+| **ON** | Every visible item that was checked is masked. |
+| **PRE** | The same, in Presentation Mode. |
+| **!** | Something visible is not masked, or the page was not recognised. |
+| **II** | Paused. |
+| **OFF** | Nothing is masked. |
+
+> [!IMPORTANT]
+> This is a visual aid. It does not encrypt chats, lock your account, hide system notifications or block screenshots.
 
 ## ⚙️ How it works
 
 ```mermaid
 flowchart LR
-    A["Popup / Options page"] -- "chrome.storage.sync" --> B[("Saved settings")]
-    B -- "storage.onChanged" --> C["Content script"]
-    D["WhatsApp Web page"] -- "MutationObserver (debounced)" --> C
-    C -- "adds .blur-item / .blur-media" --> D
+    A["Popup and settings"] --> B[("chrome.storage.local")]
+    B --> C["Content script"]
+    C -- "sets flags on the page root" --> D["mask.css hides matching items"]
+    D -- "live check, counts only" --> C
+    C -- "status" --> A
 ```
 
-- The **content script** runs only on `web.whatsapp.com`. It finds names, messages and media and adds CSS blur classes to them.
-- A debounced **MutationObserver** re-applies the blur as new chats and messages load.
-- When you change a setting, `chrome.storage.onChanged` tells the page to update right away.
-- Blur is pure CSS (`filter: blur()`), so hovering removes it with a smooth transition.
+- All masking is done by **CSS**, so a new message is masked in the same frame it appears.
+- `content/selectors.js` is the only file that knows WhatsApp's page structure. `content/mask.css` is generated from it.
+- If part of a row, list or chat is not recognised, the **whole** row, list or text is masked instead.
 
 ## 🔐 Privacy and permissions
 
-WA Privacy Pro does **not** collect, store, or transmit any personal data. It never reads your messages for any purpose other than applying a visual blur in your own browser, and it makes **no network requests**.
+WA Privacy Pro does **not** collect or transmit any data, and it makes **no network requests**. Page content is processed only in your browser, to mask it.
 
 | Permission | Why it is needed |
 |---|---|
-| `storage` | Saves your blur preferences (on/off switches) and syncs them across your Chrome profile. |
-| `https://web.whatsapp.com/*` | Lets the extension apply blur styles on WhatsApp Web, and only there. |
+| `storage` | Saves your settings on this computer. |
+| `scripting` | Protects WhatsApp Web tabs that were already open when the extension was installed or updated. |
+| `https://web.whatsapp.com/*` | Lets the extension work on WhatsApp Web, and only there. |
 
 Read the full [Privacy Policy](PRIVACY.md).
 
@@ -151,53 +154,65 @@ Read the full [Privacy Policy](PRIVACY.md).
 
 ```text
 whatsapp-web-privacy-blur/
-├── manifest.json        # Extension manifest (MV3)
-├── content.js           # Applies blur on WhatsApp Web
-├── styles.css           # Blur and hover-to-reveal styles
-├── popup.html / .js     # Toolbar popup with in-popup settings
-├── options.html / .js   # Full-page settings
-├── ui.css               # Shared design system (light and dark tokens)
-├── theme.js             # Light/dark theme switcher
-├── icons/               # Extension icons (16, 32, 48, 128 px + SVG source)
-├── docs/screenshots/    # Images used in this README
-└── .github/             # Issue templates, PR template and release workflow
+├── manifest.json          # Extension manifest (MV3)
+├── background.js          # Shortcuts, icon badge, already open tabs
+├── content/
+│   ├── selectors.js       # What to mask on WhatsApp Web
+│   ├── mask.css           # Generated from selectors.js
+│   └── content.js         # Page flags, live check, idle and peek
+├── shared/                # Settings, texts, theme and UI helpers
+├── popup.html / .js       # Toolbar popup
+├── options.html / .js     # Settings page
+├── ui.css                 # Shared design system
+├── tools/build.mjs        # Generates mask.css
+└── tests/                 # Automated tests on a made-up page
 ```
+
+## 🧪 Development
+
+Needs Node 22+ and Chrome. There are no packages to install.
+
+```bash
+node tools/build.mjs    # after editing content/selectors.js
+node tests/run.mjs      # all tests, about a minute
+```
+
+The tests load the extension in real Chrome on a made-up chat page. They cannot prove that every part of a signed-in account is masked, so check that by hand before a release.
 
 ## 🩺 Troubleshooting
 
 <details>
-<summary><b>Blur is not applied after installing</b></summary>
+<summary><b>The popup says "Reload needed"</b></summary>
 
-Refresh your WhatsApp Web tab once. Content scripts only load into pages opened after the extension was installed or reloaded.
+Click **Reload tab** in the popup. This can happen when Chrome had put the tab to sleep.
 </details>
 
 <details>
-<summary><b>Some names or messages are not blurred anymore</b></summary>
+<summary><b>The icon shows "!" or something is still readable</b></summary>
 
-WhatsApp Web changes its internal page structure from time to time. Please [open a bug report](https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/issues/new?template=bug_report.yml) with a short description of what is no longer blurred, and it will be fixed in the next release.
+WhatsApp Web changes its page from time to time. Use **Cover now** if you need to hide it at once, then [open a bug report](https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/issues/new?template=bug_report.yml). Please do not include real names or messages.
 </details>
 
 <details>
 <summary><b>"Load unpacked" says the manifest file is missing</b></summary>
 
-Make sure you selected the folder that directly contains `manifest.json`, not a parent folder or the `.zip` file itself.
+Select the folder that directly contains `manifest.json`, not a parent folder or the `.zip` file.
 </details>
 
 <details>
-<summary><b>The individual switches are greyed out</b></summary>
+<summary><b>The single switches are greyed out</b></summary>
 
-That is expected while **Blur everything** is on, because it overrides the individual options. Turn it off to choose categories one by one.
+That is expected while **Everything** or Presentation Mode is on. Choose **Custom** to pick single items.
 </details>
 
 ## 🗺️ Roadmap
 
-- [x] Blur names, messages and media separately
-- [x] Hover to peek
-- [x] Settings inside the popup
-- [x] Light and dark themes
-- [ ] Keyboard shortcut to toggle blur
-- [ ] Auto-blur when the window loses focus or after inactivity
-- [ ] Adjustable blur strength
+- [x] Keyboard shortcuts
+- [x] Mask when idle or when the window loses focus
+- [x] Adjustable blur strength
+- [x] Presentation Mode and live check
+- [ ] Per-chat rules
+- [ ] Schedule
 - [ ] Firefox support
 - [ ] Chrome Web Store listing
 

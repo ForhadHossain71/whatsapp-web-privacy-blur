@@ -20,7 +20,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Turn on "Contact names"
+        1. Choose Custom and turn on "Names"
         2. Open a group chat
         3. Look at the header
     validations:
@@ -31,10 +31,14 @@ body:
       label: Which setting is affected?
       multiple: true
       options:
-        - Blur everything
-        - Contact names
-        - Conversation text
-        - Photos & videos
+        - Everything
+        - Names
+        - Previews
+        - Messages
+        - Media
+        - Avatars
+        - Typing
+        - Presentation Mode
         - Popup / settings interface
         - Other
     validations:
@@ -44,7 +48,7 @@ body:
     attributes:
       label: Extension version
       description: Shown on the card in chrome://extensions
-      placeholder: "2.0.0"
+      placeholder: "2.1.0"
     validations:
       required: true
   - type: input

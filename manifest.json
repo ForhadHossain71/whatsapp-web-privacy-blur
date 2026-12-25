@@ -2,11 +2,12 @@
   "manifest_version": 3,
   "name": "WA Privacy Pro",
   "short_name": "WA Privacy",
-  "version": "2.0.0",
-  "description": "Blur contact names, messages and media on WhatsApp Web. Hover to peek. Keep your chats private from shoulder surfers.",
+  "version": "2.1.0",
+  "minimum_chrome_version": "111",
+  "description": "Blur names, messages and media in your web chats, with a live check that the blur is really on. Not affiliated with WhatsApp or Meta.",
   "author": "Forhad Hossain",
   "homepage_url": "https://t.me/forhad71",
-  "permissions": ["storage"],
+  "permissions": ["storage", "scripting"],
   "host_permissions": ["https://web.whatsapp.com/*"],
   "icons": {
     "16": "icons/icon16.png",
@@ -22,6 +23,21 @@
       "32": "icons/icon32.png"
     }
   },
+  "background": { "service_worker": "background.js" },
+  "commands": {
+    "toggle-masking": {
+      "suggested_key": { "default": "Alt+X" },
+      "description": "Turn masking on or off"
+    },
+    "toggle-presentation": {
+      "suggested_key": { "default": "Alt+P" },
+      "description": "Turn Presentation Mode on or off"
+    },
+    "toggle-cover": {
+      "suggested_key": { "default": "Alt+C" },
+      "description": "Cover or uncover the whole page now"
+    }
+  },
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
@@ -29,8 +45,9 @@
   "content_scripts": [
     {
       "matches": ["https://web.whatsapp.com/*"],
-      "js": ["content.js"],
-      "css": ["styles.css"]
+      "run_at": "document_start",
+      "css": ["content/mask.css"],
+      "js": ["shared/settings.js", "content/selectors.js", "content/content.js"]
     }
   ]
 }

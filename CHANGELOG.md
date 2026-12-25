@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-25
+
+### Added
+- Live check: the popup and icon show whether visible items are really masked.
+- Presentation Mode with solid masks. Hold Alt to peek.
+- Cover now, and a 10-minute pause.
+- Separate choices for previews, avatars and typing.
+- Peek modes, blur strength, hidden tab title, and masking when idle or away.
+- Shortcuts: Alt+X, Alt+P and Alt+C.
+- Bangla interface and system theme.
+- Automated tests.
+
+### Changed
+- New CSS-based engine. New messages are masked in the same frame they appear.
+- Masking is on after install.
+- Settings stay on this computer instead of syncing. Choices from 2.0.0 carry over.
+- Added the `scripting` permission, to protect tabs that are already open.
+
+### Fixed
+- Content could be readable while the page loaded, or while messages kept arriving.
+- Outdated WhatsApp selectors.
+- The popup said "You're protected" without checking the page.
+- "Disable Blur" left single categories blurred.
+- Locked switches could still be changed with the keyboard. Low text contrast.
+
 ## [2.0.0] - 2026-11-06
 
 ### Added
@@ -31,4 +56,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - First release: blur names, messages and media on WhatsApp Web with hover to reveal.
 
 [Unreleased]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/compare/v2.0.0...HEAD
+[2.1.0]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/compare/v2.0.0...HEAD
 [2.0.0]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/releases/tag/v2.0.0

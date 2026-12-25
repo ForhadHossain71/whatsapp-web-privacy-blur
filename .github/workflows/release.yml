@@ -22,10 +22,13 @@ jobs:
             exit 1
           fi
 
+      - name: Check mask.css is generated from selectors.js
+        run: node tools/build.mjs --check
+
       - name: Package extension
         run: |
           ZIP="wa-privacy-pro-${GITHUB_REF_NAME}.zip"
-          zip -r "$ZIP" manifest.json *.html *.js *.css icons LICENSE
+          zip -r "$ZIP" manifest.json *.html *.js *.css content shared icons LICENSE
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
 
       - name: Publish GitHub release

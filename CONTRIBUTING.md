@@ -11,7 +11,7 @@ Thanks for taking the time to contribute! Every bug report, idea and pull reques
 
 ## Development setup
 
-No build step is needed. The extension is plain HTML, CSS and JavaScript.
+The extension is plain HTML, CSS and JavaScript. Only `content/mask.css` is generated: run `node tools/build.mjs` after editing `content/selectors.js`.
 
 1. Fork the repository and clone your fork:
    ```bash
@@ -20,6 +20,7 @@ No build step is needed. The extension is plain HTML, CSS and JavaScript.
 2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the cloned folder.
 3. Make your changes.
 4. Click **↻ reload** on the extension card and refresh `web.whatsapp.com` to test.
+5. Run `node tests/run.mjs`.
 
 ## Guidelines
 
@@ -27,8 +28,8 @@ No build step is needed. The extension is plain HTML, CSS and JavaScript.
 - **Privacy first.** Never add analytics, remote code, or network requests.
 - **Request the fewest permissions possible.** Explain any new permission in your pull request.
 - **Match the design system.** Use the color tokens in `ui.css` so both light and dark themes keep working.
-- **Test both themes** and the popup's main and settings views.
-- **WhatsApp selectors change often.** When updating them in `content.js`, prefer stable attributes (like `title`, `role`, `data-*`) over generated class names.
+- **Test both themes** in the popup and the settings page, in English and Bangla.
+- **WhatsApp selectors change often.** Update them only in `content/selectors.js`, and prefer stable attributes (like `role` and `data-testid`) over generated class names.
 
 ## Commit messages
 
@@ -42,6 +43,7 @@ docs: update installation steps for Edge
 
 ## Pull request checklist
 
+- [ ] `node tests/run.mjs` passes
 - [ ] Tested in Chrome (and Edge if possible)
 - [ ] Works in both light and dark themes
 - [ ] No new permissions, or they are explained

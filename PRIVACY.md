@@ -1,12 +1,12 @@
 # Privacy Policy
 
-_Last updated: 6 November 2026_
+_Last updated: 25 December 2026_
 
 WA Privacy Pro ("the extension") is built to protect your privacy, not to collect data.
 
 ## What the extension does
 
-The extension applies a visual blur to contact names, message text and media on `https://web.whatsapp.com`. All of this happens locally inside your browser.
+The extension masks names, messages, media and typed text on `https://web.whatsapp.com`. To do that it processes page elements, and it counts how many visible items are masked. All of this happens locally inside your browser. Page content is never stored.
 
 ## Data we collect
 
@@ -18,10 +18,10 @@ The extension saves only your preferences:
 
 | Item | Where it is stored | Purpose |
 |---|---|---|
-| Blur switches (`allBlur`, `blurNames`, `blurMessages`, `blurMedia`) | `chrome.storage.sync` | Remember your choices and sync them across your own signed-in Chrome profile. |
-| Theme (`light` or `dark`) | Extension `localStorage` | Remember your preferred popup theme. |
+| Settings, such as what to mask, blur strength, theme and language | `chrome.storage.local` | Remember your choices on this computer. |
+| A copy of the theme | Extension `localStorage` | Show the right theme without a flash. |
 
-These values never leave your browser except through Chrome's own profile sync, which is controlled by your Google account settings.
+These values stay on your computer and are removed with the extension. When updating from 2.0.0, your old choices are read once from Chrome's synced storage.
 
 ## Network requests
 
@@ -30,7 +30,8 @@ The extension makes **no network requests** and loads no remote code, analytics,
 ## Permissions
 
 - `storage`: to save the preferences listed above.
-- Host access to `https://web.whatsapp.com/*`: to apply blur styles on WhatsApp Web only.
+- `scripting`: to protect WhatsApp Web tabs that were already open at install or update.
+- Host access to `https://web.whatsapp.com/*`: to mask content on WhatsApp Web only.
 
 ## Third parties
 
