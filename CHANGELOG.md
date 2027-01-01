@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.1.1] - 2027-01-01
+
 ### Added
 - Resume now, while masking is paused.
 - A "partly checked" state for screens with more items than one check covers.
@@ -94,6 +96,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 - First release: blur names, messages and media on WhatsApp Web with hover to reveal.
 
-[Unreleased]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/releases/tag/v2.1.1
 [2.1.0]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/releases/tag/v2.1.0
 [2.0.0]: https://github.com/ForhadHossain71/whatsapp-web-privacy-blur/releases/tag/v2.0.0
