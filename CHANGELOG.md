@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Resume now, while masking is paused.
+- A "partly checked" state for screens with more items than one check covers.
+- Live check for Media, Avatars and Typing when only those are chosen.
+- A question before all settings are reset.
+- A button to the right browser page when site access is missing.
+- Name, description and shortcut names in Bangla.
+- Tests on every push and before each release.
+
+### Changed
+- Masked text can no longer be selected or copied. The message box and search box still can.
+- A page that is no longer recognised is now covered in Custom mode too, not only in Everything.
+- Alt is only used when holding it is your way to peek. In the hover modes it is left to the browser.
+- Chips say "Chosen" instead of "On" while masking is off or paused.
+- The extension's home page is now the GitHub project.
+- `mask.css` is about 15% smaller.
+
+### Fixed
+- Tabs that were already open could be readable for a moment at install or update.
+- The live check trusted its own marker. It now needs a real effect that hides the item.
+- The popup claimed to have checked every item when it had stopped early.
+- Items you were peeking at counted as leaks.
+- Saving in the popup, settings page and shortcuts at the same time could lose a change.
+- A slow first read could replace a newer setting.
+- An app page that changed into an unknown one was still trusted. A password box in a dialog was no reason to, and the real lock screen now always wins.
+- With a delayed peek, the browser tooltip could show a full name over a masked one.
+- Everything could be clicked during Presentation Mode and changed the saved choice.
+- Removing the extension left its marks and the hidden tab title in open tabs.
+- Updates piled up copies of the style sheet in open tabs.
+- Old synced settings from 2.0.0 stayed behind and could come back.
+- The texts promised that Alt always works in Presentation Mode, even with Never.
+- The "Locked chats" button was masked although it names no one.
+- The description was too long for the Chrome Web Store.
+- The release ZIP lacked the README and privacy policy.
+
 ## [2.1.0] - 2026-12-25
 
 ### Added

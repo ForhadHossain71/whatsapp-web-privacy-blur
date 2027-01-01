@@ -1,4 +1,4 @@
-const { CATEGORIES, load, onChange, isPaused, isWinter, actions, validate } = WPPSettings;
+const { CATEGORIES, watch, isPaused, isWinter, actions, validate } = WPPSettings;
 const { $, t, icon, translate, save, snow } = WPPUI;
 const HOME = "https://web.whatsapp.com/";
 
@@ -28,22 +28,30 @@ async function askPage() {
     const current = reply?.requestId === requestId && reply.version === chrome.runtime.getManifest().version;
     return current ? reply : { state: "reload" };
 }
+// Checks can overlap. Only the newest one may draw, whatever order they answer in.
+let refreshNo = 0;
 async function refresh() {
-    try { page = await askPage(); } catch { page = { state: "reload" }; }
+    const mine = ++refreshNo;
+    let answer;
+    try { answer = await askPage(); } catch { answer = { state: "reload" }; }
+    if (mine !== refreshNo) return;
+    page = answer;
     drawStatus();
 }
 
-const TONES = { active: "ok", covered: "ok", limited: "warn", unknown: "warn", reload: "warn", noAccess: "warn" };
+const TONES = { active: "ok", covered: "ok", limited: "warn", partial: "warn", unknown: "warn", reload: "warn", noAccess: "warn" };
 function drawStatus() {
     const { state } = page;
     let title = t(`s_${state}`), sub = t(`s_${state}Sub`);
-    if (state === "active" || state === "limited") {
+    if (page.coverage) {
         const { list, chat } = page.coverage;
         sub = t(`s_${state}Sub`, { m: list.masked + chat.masked, n: list.items + chat.items });
         if (state === "active" && page.presentation) title = t("s_present");
     }
     if (state === "paused") sub = t("s_pausedSub", { t: new Date(page.pausedUntil).toLocaleTimeString(WPPUI.lang(), { hour: "numeric", minute: "2-digit" }) });
-    if (state === "unknown") sub = t(page.mode === "full" ? "s_unknownFull" : "s_unknownCustom");
+    // These two survive a browser restart, so say so before WhatsApp is opened.
+    if (state === "elsewhere" && settings.cover) sub = t("s_elsewhereCover");
+    else if (state === "elsewhere" && settings.presentation) sub = t("s_elsewherePresent");
     if (page.storageError) sub = t("s_storage");
     $("hero").dataset.tone = TONES[state] || "none";
     $("hero").dataset.state = state;
@@ -51,7 +59,7 @@ function drawStatus() {
     if ($("statusTitle").textContent !== title) $("statusTitle").textContent = title;
     if ($("statusSub").textContent !== sub) $("statusSub").textContent = sub;
 
-    const fix = { reload: "reload", elsewhere: "openWa" }[state];
+    const fix = { reload: "reload", elsewhere: "openWa", noAccess: "openExt" }[state];
     $("fixBtn").hidden = !fix;
     $("mainBtn").hidden = !!fix;
     if (fix) $("fixBtn").textContent = t(fix);
@@ -61,24 +69,26 @@ function draw() {
     WPPTheme.set(settings.theme);
     translate(settings.lang);
     snow($("hero"), isWinter(settings), 22);
-    const on = settings.enabled && !isPaused(settings);
+    const paused = isPaused(settings), on = settings.enabled && !paused;
     const full = settings.mode === "full" || settings.presentation;
     $("mainBtn").textContent = t(on ? "turnOff" : "turnOn");
     $("mainBtn").classList.toggle("off", on);
-    $("pauseBtn").textContent = t("pause");
-    $("pauseBtn").disabled = !on;
-    $("pauseBtn").style.opacity = on ? "" : "0.55";
+    $("pauseBtn").textContent = t(paused ? "resume" : "pause");
+    $("pauseBtn").disabled = !settings.enabled;
+    $("pauseBtn").style.opacity = settings.enabled ? "" : "0.55";
     $("coverBtn").innerHTML = icon(settings.cover ? "eye" : "eyeOff");
     $("coverBtn").append(t(settings.cover ? "uncover" : "coverNow"));
     $("modeFull").setAttribute("aria-pressed", String(full));
     $("modeCustom").setAttribute("aria-pressed", String(!full));
-    $("modeCustom").disabled = settings.presentation;
+    // Presentation Mode masks everything and must not change the saved choice.
+    $("modeFull").disabled = $("modeCustom").disabled = settings.presentation;
+    $("chips").classList.toggle("idle", !on);
     $("presentation").checked = settings.presentation && on;
     for (const c of CATEGORIES) {
         const chip = $(`chip-${c}`), active = full || settings[c];
         chip.setAttribute("aria-pressed", String(active));
         chip.disabled = full;
-        chip.querySelector(".chip-state").textContent = t(active ? "on" : "off");
+        chip.querySelector(".chip-state").textContent = t(!active ? "off" : on ? "on" : "chosen");
     }
     drawStatus();
 }
@@ -90,7 +100,7 @@ const change = async (patch) => {
 };
 
 $("mainBtn").addEventListener("click", () => change(actions.toggleMasking));
-$("pauseBtn").addEventListener("click", () => change(actions.pause(10)));
+$("pauseBtn").addEventListener("click", () => change((s) => (isPaused(s) ? actions.resume() : actions.pause(10)())));
 $("coverBtn").addEventListener("click", () => change(actions.toggleCover));
 $("presentation").addEventListener("change", () => change(actions.togglePresentation));
 $("modeFull").addEventListener("click", () => change({ mode: "full" }));
@@ -99,12 +109,13 @@ $("themeBtn").addEventListener("click", () => change({ theme: document.documentE
 $("openSettings").addEventListener("click", () => chrome.runtime.openOptionsPage());
 $("fixBtn").addEventListener("click", async () => {
     if (page.state === "reload") { await chrome.tabs.reload(tabId); setTimeout(refresh, 1500); }
+    // The extension's own page has the site access switch. No permission is needed.
+    else if (page.state === "noAccess") { chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` }); window.close(); }
     else { chrome.tabs.create({ url: HOME }); window.close(); }
 });
 for (const c of CATEGORIES) $(`chip-${c}`).addEventListener("click", () => change((s) => ({ [c]: !s[c] })));
 
-onChange((next) => { settings = next; draw(); });
 draw();
-load().then((s) => { settings = s; draw(); }, () => WPPUI.toast("s_storage", true));
+watch((s) => { settings = s; draw(); }, () => WPPUI.toast("s_storage", true));
 refresh();
 setInterval(refresh, 1500);

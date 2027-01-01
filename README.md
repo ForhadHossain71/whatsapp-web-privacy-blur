@@ -48,13 +48,13 @@ and from anyone watching your shared screen.
 
 | | Feature | Description |
 |---|---|---|
-| 🔎 | **Live check** | The popup and icon show how many visible items are really masked, not just that a switch is on. |
+| 🔎 | **Live check** | The popup and icon show whether visible items are really hidden, not just that a switch is on. |
 | 🔒 | **On from the start** | Masking is on after install, and pages stay hidden while they load. |
-| 🖥️ | **Presentation Mode** | Solid masks for screen sharing. Hover shows nothing; hold <kbd>Alt</kbd> to peek. |
+| 🖥️ | **Presentation Mode** | Solid masks for screen sharing. Hover shows nothing. Hold <kbd>Alt</kbd> to peek, unless peeking is set to **Never**. |
 | 🙈 | **Cover now** | Hides the whole page in one click. |
 | 🎚️ | **Fine-grained control** | Names, previews, messages, media, avatars and typing, each on its own. |
 | 👀 | **Peek your way** | On hover, after a short hover, with <kbd>Alt</kbd>, or never. |
-| ⏱️ | **Automatic** | Mask when idle or when you leave the window. Pause for 10 minutes when you need to. |
+| ⏱️ | **Automatic** | Mask when idle or when you leave the window, even if the main switch is off. Pause for 10 minutes, or resume at once. |
 | ⌨️ | **Shortcuts** | <kbd>Alt</kbd>+<kbd>X</kbd> masking, <kbd>Alt</kbd>+<kbd>P</kbd> Presentation Mode, <kbd>Alt</kbd>+<kbd>C</kbd> cover. |
 | 🔐 | **Playful lock screen** | On WhatsApp's app lock page, your nickname is masked and your picture plays a small animation. The password box is never touched. |
 | ❄️ | **Winter snow** | Light snow in the popup and settings during winter in your region. Can be turned off. |
@@ -106,14 +106,30 @@ Download the new release (or run `git pull`), then click the **↻ reload** icon
 
 | Icon | Meaning |
 |---|---|
-| **ON** | Every visible item that was checked is masked. |
+| **ON** | Every visible item in the check is masked. |
 | **PRE** | The same, in Presentation Mode. |
-| **!** | Something visible is not masked, or the page was not recognised. |
+| **!** | Something visible is not masked, the page was not recognised, or there is more on screen than one check covers. The popup says which. |
+| **●** | The page is covered. |
 | **II** | Paused. |
 | **OFF** | Nothing is masked. |
 
 > [!IMPORTANT]
-> This is a visual aid. It does not encrypt chats, lock your account, hide system notifications or block screenshots.
+> This is a visual aid. It does not encrypt chats, lock your account, hide system notifications or block screenshots. See [Limits](#limits).
+
+### Good to know
+
+- **Peeking is not a leak.** An item you hold open by hovering, or with <kbd>Alt</kbd>, is left out of the live check.
+- **Cover and Presentation Mode stay on after a browser restart**, until you turn them off. That is the safer choice for shared screens. The popup reminds you before WhatsApp Web is open. To uncover, use your cover shortcut, or click the extension icon and choose **Uncover**.
+- **A pause ends at its set time**, also if the browser was closed in between.
+- **Automatic masking works even if the main switch is off.** "Mask when I leave the window" and "Mask when idle" are separate choices, and both are off by default. Only a pause holds them back.
+- **Unrecognised pages stay covered** in every mode until you turn masking off.
+
+### Limits
+
+- Normal blur hides content from eyes, not from software. Masked text cannot be selected or copied with the mouse or <kbd>Ctrl</kbd>+<kbd>A</kbd>, but the text is still in the page: **screen readers** can read it, and **find in page** can find it.
+- **Screenshots and recordings** capture what is on screen. Blurred shapes, and anything you peek at, are included.
+- **System notifications** from WhatsApp are outside the page and are not masked.
+- For screen sharing, use **Presentation Mode** or **Cover**. They are the strong modes.
 
 ## ⚙️ How it works
 
@@ -144,19 +160,21 @@ Read the full [Privacy Policy](PRIVACY.md).
 
 ## 🌐 Browser support
 
-| Browser | Supported |
+| Browser | Status |
 |---|---|
-| Google Chrome 111+ | ✅ |
-| Microsoft Edge 111+ | ✅ |
-| Brave | ✅ |
-| Opera | ✅ |
+| Google Chrome | ✅ Tested: the full test suite passes on Chrome 159, Windows 10 |
+| Microsoft Edge | ✅ Tested: all browser tests pass on Edge 159, Windows 10 |
+| Brave, Opera, other Chromium browsers | Expected to work because they use the same engine. **Not tested.** |
 | Firefox | ❌ Not yet (see [Roadmap](#-roadmap)) |
+
+Version 111 or later is required.
 
 ## 📁 Project structure
 
 ```text
 whatsapp-web-privacy-blur/
 ├── manifest.json          # Extension manifest (MV3)
+├── _locales/              # Name and description in English and Bangla
 ├── background.js          # Shortcuts, icon badge, already open tabs
 ├── content/
 │   ├── selectors.js       # What to mask on WhatsApp Web
@@ -172,12 +190,14 @@ whatsapp-web-privacy-blur/
 
 ## 🧪 Development
 
-Needs Node 22+ and Chrome. There are no packages to install.
+Needs Node 22+ and Chrome or another Chromium browser. There are no packages to install.
 
 ```bash
 node tools/build.mjs    # after editing content/selectors.js
-node tests/run.mjs      # all tests, about a minute
+node tests/run.mjs      # all tests, about two minutes
 ```
+
+The tests look for Chrome, then Chromium, Edge and Brave in their usual places. Set `CHROME_PATH` to choose one. GitHub runs every group except `speed` on each push and pull request, and again before a release.
 
 The tests load the extension in real Chrome on a made-up chat page. They cannot prove that every part of a signed-in account is masked, so check that by hand before a release.
 
@@ -187,6 +207,12 @@ The tests load the extension in real Chrome on a made-up chat page. They cannot 
 <summary><b>The popup says "Reload needed"</b></summary>
 
 Click **Reload tab** in the popup. This can happen when Chrome had put the tab to sleep.
+</details>
+
+<details>
+<summary><b>The popup says "No site access"</b></summary>
+
+Click **Open extension page**. Under **Site access**, allow `https://web.whatsapp.com`, then reload the WhatsApp tab.
 </details>
 
 <details>

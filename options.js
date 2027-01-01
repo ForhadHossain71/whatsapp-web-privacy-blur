@@ -1,4 +1,4 @@
-const { CATEGORIES, load, onChange, isWinter, validate } = WPPSettings;
+const { CATEGORIES, watch, isWinter, validate } = WPPSettings;
 const { $, t, icon, translate, save, toast, snow } = WPPUI;
 
 let settings = validate({});
@@ -74,7 +74,8 @@ function draw() {
     for (const k of ["enabled", "presentation", "hideTitle", "awayOnBlur", "lockFun"]) $(k).checked = settings[k];
     for (const k of ["peek", "idleSeconds", "theme", "lang", "winter", "strength"]) $(k).value = String(settings[k]);
     $("demo").classList.toggle("masked", settings.enabled);
-    $("demo").dataset.peek = settings.presentation ? "hold" : settings.peek;
+    $("demo").classList.toggle("solid", settings.enabled && settings.presentation);
+    $("demo").dataset.peek = settings.presentation && settings.peek !== "never" ? "hold" : settings.peek;
     $("demo").style.setProperty("--demo-blur", `${settings.strength}px`);
     for (const c of commands) if ($(c.name)) $(c.name).textContent = c.shortcut || t("notSet");
 }
@@ -92,12 +93,19 @@ for (const k of ["peek", "theme", "lang", "winter"]) $(k).addEventListener("chan
 $("idleSeconds").addEventListener("change", (e) => change({ idleSeconds: Number(e.target.value) }));
 $("strength").addEventListener("input", (e) => $("demo").style.setProperty("--demo-blur", `${e.target.value}px`));
 $("strength").addEventListener("change", (e) => change({ strength: Number(e.target.value) }));
-$("resetBtn").addEventListener("click", () => change(() => validate({}), "resetDone"));
+// A modal dialog traps focus, closes with Escape and gives focus back by itself.
+$("resetBtn").addEventListener("click", () => { $("resetDialog").returnValue = ""; $("resetDialog").showModal(); });
+$("resetDialog").addEventListener("close", () => { if ($("resetDialog").returnValue === "reset") change(() => validate({}), "resetDone"); });
+
+// The preview follows the Alt key only where the real page does.
+const holdDemo = (held) => $("demo").toggleAttribute("data-held", held && $("demo").dataset.peek === "hold");
+window.addEventListener("keydown", (e) => { if (e.key === "Alt" && $("demo").matches(":hover")) { holdDemo(true); e.preventDefault(); } });
+window.addEventListener("keyup", (e) => { if (e.key === "Alt") holdDemo(false); });
+window.addEventListener("blur", () => holdDemo(false));
 $("shortcutsBtn").addEventListener("click", () => chrome.tabs.create({ url: "chrome://extensions/shortcuts" }));
 
 const readShortcuts = async () => { commands = await chrome.commands.getAll(); draw(); };
 window.addEventListener("focus", readShortcuts);
-onChange((next) => { settings = next; draw(); });
 draw();
-load().then((s) => { settings = s; draw(); }, () => toast("s_storage", true));
+watch((s) => { settings = s; draw(); }, () => toast("s_storage", true));
 readShortcuts();

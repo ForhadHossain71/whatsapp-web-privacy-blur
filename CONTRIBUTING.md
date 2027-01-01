@@ -20,7 +20,7 @@ The extension is plain HTML, CSS and JavaScript. Only `content/mask.css` is gene
 2. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the cloned folder.
 3. Make your changes.
 4. Click **↻ reload** on the extension card and refresh `web.whatsapp.com` to test.
-5. Run `node tests/run.mjs`.
+5. Run `node tests/run.mjs`. It needs Chrome or another Chromium browser; set `CHROME_PATH` if yours is not found.
 
 ## Guidelines
 

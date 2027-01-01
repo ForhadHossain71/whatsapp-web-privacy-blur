@@ -13,8 +13,8 @@
     // Chat list, search results, archived chats, member lists, forward dialog.
     const ROW = [
         '[data-testid^="list-item-"]',            // [code]
-        // The "Archived" button is built like a chat row but names no one.
-        '[data-testid="cell-frame-container"]:not([data-testid="chatlist-panel-archived-button"] *)', // [code]
+        // The "Archived" and "Locked chats" buttons are built like a chat row but name no one.
+        '[data-testid="cell-frame-container"]:not([data-testid="chatlist-panel-archived-button"] *, [data-testid="locked-chats-entry-point"] *)', // [code]
         '#pane-side [role="row"]',                // [code]
         '#pane-side [role="listitem"]',
     ];
@@ -63,7 +63,7 @@
     const lineWithoutBubble = `${any(MSG_ROW)}:not(:has(${BUBBLE}))${outside(MSG_ROW)}`;
     const headerUnknown = `${HEADER_BAR}:not(:has([data-testid="conversation-info-header"]))`;
     const listUnknown = '#pane-side:not(:has([data-testid^="list-item-"], [data-testid="cell-frame-container"], [role="row"], [role="listitem"]))';
-    const looseText = `${any(TEXT)}${outside(BOXES, MSG_ROW, TYPING, CONTROLS, TEXT)}`;
+    const looseText = `${any(TEXT)}${outside(BOXES, MSG_ROW, TYPING, CONTROLS, TEXT, LOCK)}`;
     const besideBubble = `${any(MSG_ROW)}:has(${BUBBLE}) ${any(MOVING)}${outside(BUBBLE)}`;
     const AUTO = `[data-wpp-auto]${outside(BOXES)}`;
 
@@ -71,10 +71,10 @@
     const full = [
         outermost(ROW), outermost(BUBBLE), lineWithoutBubble,
         HEADER, headerUnknown, listUnknown,
-        looseText, outermost(TYPING), AUTO,
+        looseText, AUTO,
     ];
     const fullMedia = [
-        `${any(MOVING)}${outside(BOXES, MSG_ROW, headerUnknown, listUnknown)}`,
+        `${any(MOVING)}${outside(BOXES, MSG_ROW, headerUnknown, listUnknown, LOCK)}`,
         `[data-testid="drawer-right"] ${PAINTED}${outside(BOXES)}`,
         besideBubble,
     ];
@@ -97,28 +97,37 @@
             `#main ${any(TEXT)}${outside(BOXES, MSG_ROW, HEADER_BAR, TYPING, CONTROLS, TEXT)}:not(${HEADER_BAR} *)`,
             `#main ${AUTO}`,
         ],
-        typing: [outermost(TYPING)],
     };
+    // Inputs are masked too, but must stay selectable and editable.
+    const typing = [outermost(TYPING)];
     const customMedia = {
         media: [
             `${BUBBLE} ${any(MOVING, "canvas", PAINTED)}`,
-            `${any(MOVING)}${outside(BOXES, MSG_ROW, HEADER_BAR)}`,
+            `${any(MOVING)}${outside(BOXES, MSG_ROW, HEADER_BAR, LOCK)}`,
             `[data-testid="drawer-right"] ${PAINTED}${outside(BOXES)}`,
         ],
         avatars: [`${any(ROW)} ${any(MOVING)}`, `${HEADER_BAR} ${any(MOVING)}`, besideBubble],
     };
 
     globalThis.WPPSelectors = {
-        full, fullMedia, custom, customMedia, lockName, lockPicture,
+        full, fullMedia, custom, customMedia, typing, lockName, lockPicture,
         ROW: outermost(ROW),
-        BUBBLE,
-        MSG_ROW: any(MSG_ROW),
+        // Used by the live check.
+        TITLE, SECONDARY, HEADER_BAR, HEADER_NAME, SUBTITLE,
+        AUTHOR: '[data-testid="author"]',
+        PICTURES: any(MOVING),
+        TYPING: any(TYPING),
+        CONTROLS: [...CONTROLS, "svg", "script", "style"].join(", "),
+        LINE: '[role="row"], [data-testid^="list-item-"]',
         SKIP_TEXT: [...BOXES, ...TYPING, ...CONTROLS, HEADER_BAR, ...TEXT, "svg", "script", "style"].join(", "),
         TEXT_REGIONS: '#main, [data-testid="drawer-right"]',
-        // Signed-in app, WhatsApp's app lock (its password box must stay usable), or
-        // the public sign-in page, where nothing is private.
+        // WhatsApp's app lock (its password box must stay usable), the signed-in app,
+        // or the public sign-in page, where nothing is private. Checked in this order.
+        // A password box alone only counts when nothing of the app is there: inside
+        // the app it can be a dialog over readable chats.
         APP: '#pane-side, #main, #side, [data-testid^="navbar-item"]',
-        LOCK: `${LOCK}, #app [data-testid="password-input"], #app input[type="password"]`,
+        LOCK,
+        PASSWORD: '#app [data-testid="password-input"], #app input[type="password"]',
         LOGIN: '[data-ref], [data-testid="link-device-qr-code"], [data-testid^="link_device"]',
     };
 })();

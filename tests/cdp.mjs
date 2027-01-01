@@ -4,24 +4,28 @@ import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// Chrome first, then other Chromium browsers. CHROME_PATH overrides the search.
+const WIN = ["C:/Program Files", "C:/Program Files (x86)", process.env.LOCALAPPDATA].filter(Boolean);
 const CANDIDATES = [
     process.env.CHROME_PATH,
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome",
+    ...["Google/Chrome/Application/chrome.exe", "Chromium/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe", "BraveSoftware/Brave-Browser/Application/brave.exe"]
+        .flatMap((p) => WIN.map((dir) => `${dir}/${p}`)),
+    ...["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"].map((n) => `/Applications/${n}.app/Contents/MacOS/${n}`),
+    ...["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser"].map((n) => `/usr/bin/${n}`),
+    "/snap/bin/chromium",
 ].filter(Boolean);
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function launch({ args = [] } = {}) {
     const bin = CANDIDATES.find((p) => existsSync(p));
-    if (!bin) throw new Error("Chrome not found. Set CHROME_PATH.");
+    if (!bin) throw new Error("No Chromium browser found. Set CHROME_PATH.");
+    console.log(`Browser: ${bin}`);
     const profile = mkdtempSync(join(tmpdir(), "wpp-test-"));
     const proc = spawn(bin, [
         "--headless=new", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",
         `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
-        "--window-size=1200,800", "--disable-lcd-text", ...args, "about:blank",
+        "--window-size=1200,800", "--disable-lcd-text", ...(process.env.CI ? ["--no-sandbox"] : []), ...args, "about:blank",
     ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
 
     let nextId = 0, buffer = "";
@@ -87,7 +91,10 @@ export async function launch({ args = [] } = {}) {
             send("Browser.close").catch(() => {});
             await Promise.race([gone, sleep(4000).then(() => proc.kill())]);
             await sleep(300);
-            try { rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch {}
+            // Chrome's helper processes can hold files for a moment after it exits.
+            for (let i = 0; i < 20 && existsSync(profile); i++) {
+                try { rmSync(profile, { recursive: true, force: true }); } catch { await sleep(300); }
+            }
         },
     };
 }

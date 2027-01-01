@@ -1,0 +1,20 @@
+{
+  "name": {
+    "message": "WA Privacy Pro"
+  },
+  "shortName": {
+    "message": "WA Privacy"
+  },
+  "description": {
+    "message": "ওয়েব চ্যাটের নাম, মেসেজ ও ছবি ঝাপসা করে এবং সত্যিই ঢাকা আছে কি না যাচাই করে। WhatsApp বা Meta-র সঙ্গে সম্পর্কিত নয়।"
+  },
+  "cmdMasking": {
+    "message": "মাস্কিং চালু বা বন্ধ করুন"
+  },
+  "cmdPresentation": {
+    "message": "প্রেজেন্টেশন মোড চালু বা বন্ধ করুন"
+  },
+  "cmdCover": {
+    "message": "পুরো পেজ এখনই ঢাকুন বা খুলুন"
+  }
+}

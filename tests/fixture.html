@@ -7,6 +7,7 @@
 body { margin: 0; font: 14px sans-serif; } #app { display: flex; height: 100vh; }
 #side { width: 380px; } #pane-side { height: 560px; overflow: auto; } [role=row], [role=listitem] { display: block; }
 .cell { display: flex; gap: 8px; height: 64px; } .cell img { width: 40px; height: 40px; } #main { flex: 1; } #log { height: 520px; overflow: auto; }
+/* WhatsApp makes message text selectable itself. */ .selectable-text, .copyable-text { user-select: text; }
 .pic { width: 120px; height: 80px; } [data-private] { color: #f00; }
 </style>
 <script>
@@ -46,6 +47,7 @@ const app = () => `
 <nav><button data-testid="navbar-item-chats" data-control>Chats</button></nav>
 <div id="side"><header><button data-control>New chat</button></header>
   <button data-testid="chatlist-panel-archived-button"><div data-testid="cell-frame-container"><div role="group"><div data-testid="cell-frame-title"><span data-control>Archived</span></div></div></div></button>
+  <button data-testid="locked-chats-entry-point"><div data-testid="cell-frame-container"><div role="group"><div data-testid="cell-frame-title"><span data-control>Locked chats</span></div></div></div></button>
   <input type="text" value="secret typed search" data-private="typing">
   <div data-testid="search-input" contenteditable="true"><p data-private="typing">secret search</p></div>
   <div id="pane-side">${Array.from({ length: 6 }, (_, i) => row(i)).join("")}</div></div>
@@ -72,6 +74,9 @@ if (kind === "lock") $app.innerHTML = lock();
 window.unlock = () => { $app.innerHTML = app(); };
 window.lockNow = () => { $app.innerHTML = lock(); };
 if (kind === "odd") $app.innerHTML = `<section><p data-private="messages">redesigned page with a secret</p></section>`;
+const odd = () => `<section><p data-private="messages">redesigned page with a secret</p></section>`;
+window.goOdd = () => { $app.innerHTML = odd(); };
+window.goApp = () => { $app.innerHTML = app(); };
 if (kind === "slow") setTimeout(() => { $app.innerHTML = app(); }, 700);
 </script>
 </body>

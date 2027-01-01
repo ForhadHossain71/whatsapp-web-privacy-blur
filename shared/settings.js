@@ -39,9 +39,9 @@
     }
 
     // v2.0.0 kept four flags in storage.sync. Carry the user's choice over.
+    const V2_KEYS = ["allBlur", "blurNames", "blurMessages", "blurMedia"];
     function fromV2(old) {
-        const keys = ["allBlur", "blurNames", "blurMessages", "blurMedia"];
-        if (!old || !keys.some((k) => bool(old[k]))) return validate({});
+        if (!old || !V2_KEYS.some((k) => bool(old[k]))) return validate({});
         const custom = !!(old.blurNames || old.blurMessages || old.blurMedia);
         const picks = custom ? {
             names: !!old.blurNames,
@@ -58,20 +58,37 @@
         const stored = await chrome.storage.local.get(KEY);
         if (stored[KEY]) return validate(stored[KEY]);
         let old = {};
-        try { old = await chrome.storage.sync.get(["allBlur", "blurNames", "blurMessages", "blurMedia"]); } catch {}
+        try { old = await chrome.storage.sync.get(V2_KEYS); } catch {}
         return fromV2(old);
     }
 
-    // Writes are queued so fast clicks never build on an old value.
+    // Once the choices are saved here, the old copy must not come back later.
+    // A failure is harmless: the next install or update event tries again.
+    async function forgetV2() {
+        try { await chrome.storage.sync.remove(V2_KEYS); } catch {}
+    }
+
+    // Reads the settings and follows every later change. A change that arrives
+    // while the first read is still running wins over that read.
+    function watch(onValue, onError) {
+        let newer = false;
+        const stop = onChange((next) => { newer = true; onValue(next); });
+        load().then((s) => { if (!newer) onValue(s); }, (e) => { if (!newer) onError?.(e); });
+        return stop;
+    }
+
+    // Read, change, write: one at a time. The queue orders clicks in this page, the
+    // Web Lock covers the popup, settings page and shortcut worker together.
+    const exclusive = (job) => (globalThis.navigator?.locks ? navigator.locks.request("wpp-settings", job) : job());
     let queue = Promise.resolve();
     function update(change) {
-        const job = queue.then(async () => {
+        const job = queue.then(() => exclusive(async () => {
             const current = await load();
             const patch = typeof change === "function" ? change(current) : change;
             const next = validate({ ...current, ...patch });
             await chrome.storage.local.set({ [KEY]: next });
             return next;
-        });
+        }));
         queue = job.catch(() => {});
         return job;
     }
@@ -86,7 +103,8 @@
 
     const isPaused = (s, now = Date.now()) => s.enabled && s.pausedUntil > now;
 
-    // What should be masked right now.
+    // What should be masked right now. "away" (idle, or window left) masks
+    // everything even when the main switch is off, but respects a pause.
     function effective(s, { away = false, now = Date.now() } = {}) {
         const paused = isPaused(s, now);
         const on = s.enabled && !paused;
@@ -121,7 +139,8 @@
             : { presentation: true, enabled: true, pausedUntil: 0 }),
         toggleCover: (s) => ({ cover: !s.cover }),
         pause: (minutes) => () => ({ pausedUntil: Date.now() + minutes * 60000, presentation: false }),
+        resume: () => ({ enabled: true, pausedUntil: 0 }),
     };
 
-    globalThis.WPPSettings = { KEY, CATEGORIES, validate, fromV2, load, update, onChange, isPaused, effective, isWinter, actions };
+    globalThis.WPPSettings = { KEY, CATEGORIES, validate, fromV2, forgetV2, load, watch, update, onChange, isPaused, effective, isWinter, actions };
 })();

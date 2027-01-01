@@ -1,4 +1,4 @@
-// Loads the real extension in real Chrome and serves a made-up page at
+// Loads the real extension in a real Chromium browser (Chrome unless CHROME_PATH says otherwise) and serves a made-up page at
 // https://web.whatsapp.com/. No account, no network, no npm packages.
 //   node tests/run.mjs            all groups: two at a time, then speed alone
 //   node tests/run.mjs modes      one group: logic, leaks, modes, ui or speed
@@ -11,7 +11,7 @@ import vm from "node:vm";
 import { launch, sleep } from "./cdp.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
-const EXT = join(here, "..");
+const EXT = process.env.WPP_EXT || join(here, "..");   // WPP_EXT compares another build
 const HTML = readFileSync(join(here, "fixture.html"), "utf8");
 const WA = "https://web.whatsapp.com/";
 let passed = 0; const failures = [];
@@ -65,7 +65,58 @@ if (only === "logic") {
     check("snow in Dhaka, London, New York: December to February", ["Asia/Dhaka", "Europe/London", "America/New_York"].map(snowMonths), [[0, 1, 11], [0, 1, 11], [0, 1, 11]]);
     check("snow in Sydney, Buenos Aires, Johannesburg: June to August", ["Australia/Sydney", "America/Argentina/Buenos_Aires", "Africa/Johannesburg"].map(snowMonths), [[5, 6, 7], [5, 6, 7], [5, 6, 7]]);
     check("snow ends by itself on 1 March", [isWinter(d, new Date(2027, 1, 28, 23, 59), "Asia/Dhaka"), isWinter(d, new Date(2027, 2, 1), "Asia/Dhaka")], [true, false]);
-    check("snow: always and off", [isWinter({ ...d, winter: "on" }, new Date(2026, 6, 1), "Asia/Dhaka"), isWinter({ ...d, winter: "off" }, new Date(2026, 0, 1), "Asia/Dhaka")], [true, false]);    check("English and Bangla have the same strings", Object.keys(ctx.WPPStrings.bn).sort(), Object.keys(ctx.WPPStrings.en).sort());
+    check("snow: always and off", [isWinter({ ...d, winter: "on" }, new Date(2026, 6, 1), "Asia/Dhaka"), isWinter({ ...d, winter: "off" }, new Date(2026, 0, 1), "Asia/Dhaka")], [true, false]);
+    check("English and Bangla have the same strings", Object.keys(ctx.WPPStrings.bn).sort(), Object.keys(ctx.WPPStrings.en).sort());
+
+    // --- Two pages and the worker writing at the same time ---
+    const tick = () => new Promise((r) => setTimeout(r, 2));
+    const fakeArea = (data) => ({ data, async get(k) { await tick(); const o = {}; for (const key of [k].flat()) if (key in data) o[key] = structuredClone(data[key]); return o; }, async set(o) { await tick(); Object.assign(data, structuredClone(o)); }, async remove(k) { await tick(); for (const key of [k].flat()) delete data[key]; } });
+    const fakeLocks = () => { let last = Promise.resolve(); return { request: (_, job) => { const run = last.then(job); last = run.catch(() => {}); return run; } }; };
+    const context = (local, sync, locks) => {
+        const heard = [];
+        const c = vm.createContext({ navigator: locks ? { locks } : undefined, chrome: { storage: { local, sync, onChanged: { addListener: (f) => heard.push(f), removeListener: (f) => heard.splice(heard.indexOf(f), 1) } } } });
+        vm.runInContext(readFileSync(join(EXT, "shared/settings.js"), "utf8"), c);
+        return { ...c.WPPSettings, heard };
+    };
+    {
+        const local = fakeArea({ settings: {} }), sync = fakeArea({}), locks = fakeLocks();
+        const [a, b, c] = [1, 2, 3].map(() => context(local, sync, locks));
+        await Promise.all([a.update({ strength: 20 }), b.update({ peek: "never" }), c.update(c.actions.toggleCover), a.update({ theme: "dark" })]);
+        const s = local.data.settings;
+        check("three contexts saving at once: no change is lost", [s.strength, s.peek, s.cover, s.theme], [20, "never", true, "dark"]);
+        const plain = context(fakeArea({}), sync, null);
+        check("no Web Locks: saving still works", (await plain.update({ strength: 9 })).strength, 9);
+    }
+    {
+        const local = fakeArea({ settings: { strength: 8 } }), w = context(local, fakeArea({}), null), got = [];
+        w.watch((s) => got.push(s.strength));
+        w.heard[0]({ settings: { newValue: { strength: 24 } } }, "local");   // newer change, before the first read ends
+        await new Promise((r) => setTimeout(r, 30));
+        check("a slow first read never replaces a newer change", got, [24]);
+    }
+    {
+        const old = { allBlur: false, blurNames: true, other: 1 }, local = fakeArea({}), sync = fakeArea({ ...old }), m = context(local, sync, null);
+        await m.update({}); await m.forgetV2();
+        check("v2 choices move over, then only the old keys are deleted", [local.data.settings.mode, local.data.settings.names, sync.data], ["custom", true, { other: 1 }]);
+        delete local.data.settings;
+        check("clearing local storage later gives defaults, not v2 choices", (({ enabled, mode }) => [enabled, mode])(await m.load()), [true, "full"]);
+        const broken = context(fakeArea({}), { ...fakeArea({}), remove: () => Promise.reject(new Error("sync off")) }, null);
+        check("failing to delete the old keys breaks nothing", [await broken.forgetV2(), (await broken.load()).enabled], [undefined, true]);
+    }
+    check("resume ends a pause and masks again", effective({ ...paused, ...actions.resume(paused) }).mode, "full");
+    check("Presentation Mode respects Never: no Alt peek", effective({ ...d, presentation: true, peek: "never" }).peek, "never");
+    check("a pause also holds back idle and away masking", effective(paused, { away: true }).mode, "off");
+
+    const json = (p) => JSON.parse(readFileSync(join(EXT, p), "utf8"));
+    const manifest = json("manifest.json"), en = json("_locales/en/messages.json"), bn = json("_locales/bn/messages.json");
+    const used = [...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g)].map((m) => m[1]);
+    check("manifest texts exist in English and Bangla", [used.filter((k) => !en[k]?.message || !bn[k]?.message), Object.keys(bn).sort()], [[], Object.keys(en).sort()]);
+    check("store limits: name 75, short name 12, description 132", [en, bn].map((l) => l.name.message.length <= 75 && l.shortName.message.length <= 12 && l.description.message.length <= 132), [true, true]);
+    check("permissions are unchanged", [manifest.permissions, manifest.host_permissions, manifest.optional_permissions ?? null], [["storage", "scripting"], ["https://web.whatsapp.com/*"], null]);
+    const code = ["popup.js", "popup.html", "options.js", "options.html", "shared/ui.js"].map((f) => readFileSync(join(EXT, f), "utf8")).join("\n");
+    const built = /^(s_|c_|peek_|idle_|theme_|winter_|lang_)|Desc$/;   // keys put together at run time
+    check("no unused interface text", Object.keys(ctx.WPPStrings.en).filter((k) => !built.test(k) && !new RegExp(`["'\`]${k}["'\`]`).test(code) && !["names", "previews", "messages", "media", "avatars", "typing"].includes(k)), []);
+    check("every popup state has a title and a text", ["checking", "active", "limited", "partial", "waiting", "applying", "unknown", "login", "lock", "covered", "paused", "off", "reload", "noAccess", "elsewhere"].filter((k) => !ctx.WPPStrings.en[`s_${k}`] || !ctx.WPPStrings.en[`s_${k}Sub`]), []);
     execFileSync(process.execPath, [join(here, "../tools/build.mjs"), "--check"], { stdio: "inherit" });
     finish();
 }
@@ -103,6 +154,8 @@ try {
     // ready. The "leaks" group also uses it as a tab older than the extension.
     const early = await open();
     if (only !== "leaks") await early.close();
+    // From the moment the extension touches the old tab, every frame must be masked.
+    else await early.evaluate("leaks.length=0,window.expectMasked=()=>document.documentElement.matches('[data-wpp-ready],[data-wpp-mode]'),window.atStart=null,new MutationObserver(()=>{if(atStart===null&&document.documentElement.dataset.wppMode)atStart=[...document.querySelectorAll('[data-private]')].every(masked)}).observe(document.documentElement,{attributes:true}),1");
     const { id: extId } = await chrome.send("Extensions.loadUnpacked", { path: EXT });
     const base = `chrome-extension://${extId}/`;
 
@@ -127,7 +180,8 @@ try {
     console.log("\nInstall");
     check("already open tab becomes masked without a reload", await until(() => early.evaluate("document.documentElement.dataset.wppMode==='full' && [...document.querySelectorAll('[data-private]')].every(masked)")));
     check("welcome page opens", await until(async () => (await targets()).some((t) => t.url === `${base}options.html#welcome`)));
-    await early.close();
+    check("starting in an open tab: the styles are there before the script turns masking on", await early.evaluate("atStart"));
+    check("starting in an open tab: no readable frame after the script begins", [await early.evaluate("leaks"), await early.evaluate("document.body.checkVisibility({visibilityProperty:true})")], [[], true]);
 
     console.log("\nCold load and live changes (every frame sampled)");
         page = await open("?a=1"); page.url = `${WA}?a=1`;
@@ -148,13 +202,37 @@ try {
 
     console.log("\nExtension update");
     await reset({}); await page.goto("?a=1");
-    await ext.evaluate("setTimeout(()=>chrome.runtime.reload(),50),1"); await sleep(2500);
-    check("open tab stays masked after an extension reload", await page.evaluate("[...document.querySelectorAll('[data-private]')].every(masked)"));
-    check("no leak in any frame meanwhile", await page.evaluate("leaks"), []);
+    await ext.evaluate("chrome.storage.sync.set({allBlur:false,blurNames:true}).then(()=>1)");
+    for (const p of [page, early]) await p.evaluate("document.documentElement.dataset.old='1',leaks.length=0,window.expectMasked=()=>true,1");
+    // Loading the same folder again is what Chrome does on an update: the old copy
+    // loses its connection and onInstalled reports "update".
+    for (let i = 0; i < 2; i++) { await chrome.send("Extensions.loadUnpacked", { path: EXT }); await sleep(1500); }
+    check("open tabs stay masked after two updates", [await page.evaluate("[...document.querySelectorAll('[data-private]')].every(masked)"), await early.evaluate("[...document.querySelectorAll('[data-private]')].every(masked)")], [true, true]);
+    check("no readable frame during the updates", [await page.evaluate("leaks"), await early.evaluate("leaks")], [[], []]);
+    const ext2 = await chrome.newPage(`${base}options.html`); await sleep(500);
+    check("the update deletes the old synced v2 keys", await ext2.evaluate("chrome.storage.sync.get().then(o=>Object.keys(o))"), []);
+    await ext2.evaluate("WPPSettings.update({strength:18}).then(()=>1)"); await sleep(300);
+    check("the new copy is in charge after an update", await page.evaluate("document.documentElement.style.getPropertyValue('--wpp-blur')"), "18px");
+    // This tab never had the sheet from the manifest, so one removal must empty it.
+    await early.evaluate("window.expectMasked=()=>false");
+    await ext2.evaluate(`(async()=>{for(const t of await chrome.tabs.query({url:"${WA}"}))await chrome.scripting.removeCSS({target:{tabId:t.id},files:["content/mask.css"]})})()`); await sleep(150);
+    check("updates do not pile up copies of mask.css", await early.evaluate("[...document.querySelectorAll('[data-private]')].some(masked)"), false);
+    await early.close();
+
+    console.log("\nExtension removed");
+    await page.evaluate("document.title='(5) Somebody',window.expectMasked=()=>false,new Promise(r=>setTimeout(r,80))");
+    const hiddenTitle = await page.evaluate("document.title");
+    await chrome.send("Extensions.uninstall", { id: extId }); await sleep(1000);
+    check("just after removal the page is still masked", await page.evaluate("[...document.querySelectorAll('[data-private]')].every(masked)"));
+    await until(() => page.evaluate("!document.documentElement.dataset.wppMode"), 16000);
+    check("later the page is put back: title, flags, markers", await page.evaluate("[document.title,document.documentElement.getAttributeNames().filter(n=>n.startsWith('data-wpp')),document.documentElement.style.length,document.querySelectorAll('[data-wpp-auto]').length,[...document.querySelectorAll('[data-private]')].some(masked)]"), ["(5) Somebody", ["data-wpp-ready"], 0, 0, false]);
+    check("title was hidden before that", hiddenTitle, "WhatsApp");
     } else { page = await open("?a=1"); page.url = `${WA}?a=1`; }
     // The welcome tab opens by itself and takes the focus, so let it come first.
-    await until(async () => (await targets()).some((t) => t.url.endsWith("#welcome")), 10000);
-    await page.send("Page.bringToFront");
+    if (only !== "leaks") {
+        await until(async () => (await targets()).some((t) => t.url.endsWith("#welcome")), 10000);
+        await page.send("Page.bringToFront");
+    }
 
     if (only === "modes") {
     console.log("\nCoverage by category");
@@ -195,6 +273,13 @@ try {
     await move(ROW1); await sleep(200);
     const soon = await shown(ROW1); await sleep(900);
     check("delayed hover: hidden first, shown later", [soon, await shown(ROW1)], [false, true]);
+    check("delayed hover: no browser tooltip over a masked name", await page.evaluate("getComputedStyle(document.querySelector('#pane-side span[title]')).pointerEvents"), "none");
+    await page.evaluate("window.altStopped=[],window.addEventListener('keydown',e=>altStopped.push(e.defaultPrevented)),1");
+    await key("keyDown", "Alt", 18); await sleep(40);
+    const heldInDelay = await page.evaluate("document.documentElement.hasAttribute('data-wpp-hold')"); await key("keyUp", "Alt", 18);
+    await reset({}); await key("keyDown", "Alt", 18); await key("keyUp", "Alt", 18);
+    await reset({ peek: "hold" }); await key("keyDown", "Alt", 18); await key("keyUp", "Alt", 18); await sleep(40);
+    check("Alt is left alone unless holding it is the way to peek", [heldInDelay, await page.evaluate("altStopped")], [false, [false, false, true]]);
     await move(null); await reset({ peek: "never" }); await move(ROW1); await sleep(200);
     check("never: hover does nothing", await shown(ROW1), false);
     await move(null); await reset({ presentation: true }); await move(ROW1); await sleep(200);
@@ -212,6 +297,7 @@ try {
         const { data } = await p.send("Page.captureScreenshot", { format: "png" });
         return ext.evaluate(`(async()=>{const b=await createImageBitmap(await (await fetch("data:image/png;base64,${data}")).blob());const c=new OffscreenCanvas(b.width,b.height).getContext('2d');c.drawImage(b,0,0);const d=c.getImageData(0,0,b.width,b.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>d[i+1]+25&&d[i]>d[i+2]+25)n++;return n})()`);
     };
+    await reset({ presentation: true });
     check("no private (red) pixel is left on screen", await redPixels(page), 0);
     const colours = async (sel) => {
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
@@ -222,6 +308,22 @@ try {
     await set({ enabled: false, presentation: false });
     check("control: with masking off, red pixels are found", await redPixels(page), (n) => n > 1000);
 
+    console.log("\nSelecting and copying");
+    const selectAll = () => page.evaluate("(()=>{const s=getSelection();s.removeAllRanges();document.activeElement?.blur();document.execCommand('selectAll');const t=s.toString();s.removeAllRanges();return ['first','quoted secret','Ann added Bob','Person 2','secret preview 2'].filter(x=>t.includes(x))})()");
+    const draft = () => page.evaluate("(()=>{const e=document.querySelector('[data-testid=conversation-compose-box-input]');e.focus();document.execCommand('selectAll');const t=getSelection().toString();e.blur();return t.trim()})()");
+    const inMask = (sel) => page.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).userSelect`);
+    const TEXT = "[data-testid=msg-container] .selectable-text";
+    check("control: with masking off, text can be selected", await selectAll(), (t) => t.length === 5);
+    for (const [name, patch] of [["Everything", {}], ["Presentation Mode", { presentation: true }], ["Custom messages", { mode: "custom", names: false, previews: false }]]) {
+        await move(null); await reset(patch);
+        const left = await selectAll();
+        check(`${name}: masked text cannot be selected`, left, name.startsWith("Custom") ? (t) => !["first", "quoted secret", "Ann added Bob"].some((x) => t.includes(x)) : []);
+        check(`${name}: the message box can still be selected and edited`, [await draft(), await page.evaluate("(()=>{const e=document.querySelector('[data-testid=conversation-compose-box-input] p');e.parentElement.focus();document.execCommand('insertText',false,'+');const ok=e.parentElement.textContent.includes('+');document.execCommand('undo');return ok})()")], ["secret draft", true]);
+    }
+    await reset({}); await move(TEXT); await sleep(250);
+    check("text you peek at can be selected, and is locked again after", [await inMask(TEXT), await move(null).then(() => sleep(60)).then(() => inMask(TEXT))], ["text", "none"]);
+    await set({ enabled: false });
+
     console.log("\nStatus is truthful");
     check("off", await states(), "off");
     await reset({}); let s = await status(page);
@@ -230,6 +332,31 @@ try {
     await page.evaluate(`document.head.insertAdjacentHTML('beforeend','<style id=x>[data-testid=msg-container]{--wpp-m:0 !important}</style>')`);
     check("limited when an item is not masked", await states(), "limited");
     await page.evaluate("x.remove()");
+    // The marker alone must never be enough: here the page defeats the real effect.
+    await page.evaluate(`document.head.insertAdjacentHTML('beforeend','<style id=x>#app #main #log [data-testid=msg-container]{filter:none !important}</style>')`);
+    check("limited when the marker is there but nothing is really hidden", [await states(), await page.evaluate("getComputedStyle(document.querySelector('[data-testid=msg-container]')).getPropertyValue('--wpp-m').trim()")], ["limited", "1"]);
+    await page.evaluate("x.textContent='#app #main #log [data-testid=msg-container]{filter:blur(0.5px) !important}'");
+    check("limited when the blur is too weak to hide anything", await states(), "limited");
+    await page.evaluate("x.remove()");
+    await page.evaluate("log.insertAdjacentHTML('afterbegin','<div id=many style=\"font-size:5px;line-height:6px\">'+'<i>x</i> '.repeat(1300)+'</div>'),new Promise(r=>setTimeout(r,80))");
+    s = await status(page);
+    check("more on screen than one check covers: partial, not active", [s.state, s.coverage.chat.items, s.coverage.chat.masked], ["partial", 1000, 1000]);
+    await page.evaluate("many.remove()");
+    for (const c of ["media", "avatars", "typing", "names", "previews", "messages"]) {
+        await reset({ mode: "custom", ...NONE, [c]: true });
+        s = await status(page);
+        const good = [s.state, s.coverage.list.items + s.coverage.chat.items > 0];
+        const hit = { media: "#log .pic", avatars: "#pane-side img", typing: "[data-testid=conversation-compose-box-input]", names: "#pane-side [data-testid=cell-frame-title]", previews: "#pane-side [data-testid=cell-frame-secondary]", messages: "#log [data-testid=msg-container]" }[c];
+        await page.evaluate(`document.head.insertAdjacentHTML('beforeend','<style id=x>#app#app#app ${hit}{filter:none !important}</style>')`);
+        check(`Custom ${c} alone has a live check, and it notices a broken mask`, [...good, await states()], ["active", true, "limited"]);
+        await page.evaluate("x.remove()");
+    }
+    await reset({}); await move(null); await until(async () => !(await shown(ROW1))); await sleep(100); const before = (await status(page)).coverage.list.items;
+    await move(ROW1); await until(() => shown(ROW1)); s = await status(page);
+    check("peeking at a row is not reported as a leak", [s.state, s.coverage.list.items < before, await shown(ROW1)], ["active", true, true]);
+    await reset({ peek: "never" }); await sleep(100);
+    check("with Never, hovering leaves every item in the check", (await status(page)).coverage.list.items, before);
+    await move(null); await reset({});
     await reset({ cover: true });
     check("covered: body hidden and message shown", [await states(), await page.evaluate("getComputedStyle(document.body).visibility"), await page.evaluate("getComputedStyle(document.documentElement,'::after').content.length>20")], ["covered", "hidden", true]);
     await reset({ pausedUntil: Date.now() + 1500 });
@@ -263,6 +390,22 @@ try {
     check("unlocking: masked in every frame", [await states(), await page.evaluate("leaks")], ["active", []]);
     await page.evaluate("lockNow(),new Promise(r=>setTimeout(r,60))");
     check("locking again: password box usable", [await states(), await controls()], ["lock", []]);
+    console.log("\nPage recognition");
+    await page.goto("?a=1"); page.url = `${WA}?a=1`;
+    await page.evaluate("leaks.length=0,document.querySelector('#app').insertAdjacentHTML('beforeend','<div role=dialog id=dlg><input type=password></div>'),new Promise(r=>setTimeout(r,80))");
+    check("a password box inside the app: chats stay masked", [await states(), await page.evaluate("leaks")], ["active", []]);
+    await page.evaluate("dlg.remove()");
+    await page.evaluate("leaks.length=0,document.querySelector('#app').insertAdjacentHTML('beforeend','<div data-testid=lock-screen-landing-window id=ls><main><div><div>pic</div><div><span title=N>N</span></div><input type=password></div></main></div>'),new Promise(r=>setTimeout(r,80))");
+    check("the real lock screen wins over the app, and chats behind it stay masked", [await states(), await page.evaluate("leaks"), await page.evaluate("masked(ls.querySelector('input'))")], ["lock", [], false]);
+    await page.evaluate("ls.remove(),new Promise(r=>setTimeout(r,80))");
+    check("when the lock screen goes, the app is recognised again", await states(), "active");
+    for (const [name, patch] of [["Everything", {}], ["Custom", { mode: "custom", media: false }], ["Presentation Mode", { presentation: true }]]) {
+        await reset(patch);
+        await page.evaluate("leaks.length=0,goOdd(),new Promise(r=>setTimeout(r,80))");
+        check(`${name}: an app that turns into an unknown page is covered, not trusted`, [await states(), await page.evaluate("leaks"), await page.evaluate("[...document.querySelectorAll('[data-private]')].every(masked)")], ["applying", [], true]);
+        await page.evaluate("goApp(),new Promise(r=>setTimeout(r,80))");
+    }
+    await reset({});
     await page.goto("?page=odd"); page.url = `${WA}?page=odd`;
     check("unrecognised page: covered, never called active", [await states(), await page.evaluate("[...document.querySelectorAll('[data-private]')].every(masked)")], ["applying", true]);
     page.url = `${WA}?a=1`;
@@ -313,12 +456,27 @@ try {
     const pointAt = (url) => P(`(async()=>{const real=chrome.tabs.query.bind(chrome.tabs);chrome.tabs.query=async()=>real({url:${JSON.stringify(url)}});await refresh();return hero.dataset.state})()`);
     check("on WhatsApp: shows the page's own answer", await pointAt(`${WA}?a=1`), "active");
     check("chips are locked in Everything", await P("[...document.querySelectorAll('.chip')].every(c=>c.disabled)"));
+    await reset({ mode: "custom" }); await set({ presentation: true }); await sleep(150);
+    await P("modeFull.click(), new Promise(r=>setTimeout(r,200))");
+    check("Presentation Mode locks both mode buttons and keeps the saved mode", [await P("[modeFull.disabled,modeCustom.disabled]"), await ext.evaluate("WPPSettings.load().then(s=>s.mode)")], [[true, true], "custom"]);
+    await reset({}); await sleep(150);
+    await P("pauseBtn.click(), new Promise(r=>setTimeout(r,400))");
+    check("Pause turns into Resume now", [await P("pauseBtn.textContent"), await P("pauseBtn.disabled"), await P("hero.dataset.state"), await P("[...document.querySelectorAll('.chip-state')].map(e=>e.textContent).join()")], ["Resume now", false, "paused", Array(6).fill("Chosen").join()]);
+    await P("pauseBtn.click(), new Promise(r=>setTimeout(r,400))");
+    check("Resume now masks again", [await P("pauseBtn.textContent"), await page.evaluate("document.documentElement.dataset.wppMode")], ["Pause 10 min", "full"]);
+    check("an older answer never replaces a newer one", await P(`(async()=>{const real=askPage;let go;askPage=()=>new Promise(r=>{go=()=>r({state:"reload"})});const old=refresh();askPage=async()=>({state:"login"});await refresh();go();await old;askPage=real;return hero.dataset.state})()`), "login");
+    const opened = (stub, click) => P(`(async()=>{const q=chrome.tabs.query,c=chrome.permissions.contains,n=chrome.tabs.create,w=window.close;let url="";chrome.tabs.query=async()=>[{id:1}];chrome.permissions.contains=async()=>${stub};chrome.tabs.create=async(o)=>{url=o.url};window.close=()=>{};await refresh();const r=[hero.dataset.state,statusSub.textContent,fixBtn.hidden?"":fixBtn.textContent];${click ? "fixBtn.click();" : ""}chrome.tabs.query=q;chrome.permissions.contains=c;await new Promise(r=>setTimeout(r,20));chrome.tabs.create=n;window.close=w;await refresh();return [...r,url]})()`);
+    check("no site access: says where to go and opens that page", await opened(false, true), ["noAccess", "Open the extension's page, find Site access and allow web.whatsapp.com", "Open extension page", `chrome://extensions/?id=${extId}`]);
+    await reset({ cover: true }); await sleep(150);
+    check("cover left on: the popup says so before WhatsApp is open", (await opened(true, false))[1], "Cover is on. WhatsApp Web opens covered.");
+    await reset({}); await sleep(150);
     await P("modeCustom.click(), new Promise(r=>setTimeout(r,250))");
     await P("document.getElementById('chip-media').click(), new Promise(r=>setTimeout(r,250))");
     check("Custom: a chip click is saved", await ext.evaluate("WPPSettings.load().then(s=>[s.mode,s.media,s.names])"), ["custom", false, true]);
     await P("mainBtn.click(), new Promise(r=>setTimeout(r,400))");
     check("Turn off masking really removes all masks", await page.evaluate("[...document.querySelectorAll('[data-private]')].some(masked)"), false);
-    check("popup then says Off", await P("hero.dataset.state"), "off");
+    check("popup then says Off", await until(async () => (await P("hero.dataset.state")) === "off"));
+    check("while off, chips say Chosen, not On, and keep the choice", await P("['names','media'].map(c=>{const e=document.getElementById('chip-'+c);return [e.getAttribute('aria-pressed'),e.querySelector('.chip-state').textContent]})"), [["true", "Chosen"], ["false", "Off"]]);
     await reset({}); await sleep(200);
     await P("(()=>{window.realSet=chrome.storage.local.set;chrome.storage.local.set=()=>Promise.reject(new Error('disk'));document.getElementById('presentation').click()})()");
     await sleep(300);
@@ -353,6 +511,20 @@ try {
     await options.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(200);
     check("settings page: no sideways scroll at 360 px", await options.evaluate("document.documentElement.scrollWidth<=360"));
     await reset({}); await sleep(200);
+    const O = (e) => options.evaluate(e);
+    await options.send("Page.bringToFront");
+    await reset({ strength: 20, enabled: false }); await sleep(200);
+    await O("resetBtn.focus(),resetBtn.click()"); await sleep(80);
+    const asked = await O("[resetDialog.open,document.activeElement.id,resetDialog.textContent.includes('everything is masked')]");
+    await options.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(150);
+    check("reset asks first; Escape cancels and gives focus back", [asked, await O("[resetDialog.open,document.activeElement.id]"), await ext.evaluate("WPPSettings.load().then(s=>s.strength)")], [[true, "resetNo", true], [false, "resetBtn"], 20]);
+    await O("resetBtn.click(),resetYes.click()"); await sleep(250);
+    check("confirmed reset returns to defaults: everything masked", await ext.evaluate("WPPSettings.load().then(s=>[s.strength,s.enabled,s.mode])"), [12, true, "full"]);
+    const demoPeek = async (patch) => { await reset(patch); await sleep(120); return O("demo.dataset.peek"); };
+    check("settings preview follows Never in Presentation Mode", [await demoPeek({ presentation: true }), await demoPeek({ presentation: true, peek: "never" })], ["hold", "never"]);
+    await O("shortcutsBtn.click()");
+    check("Change shortcuts opens the browser's shortcuts page", await until(async () => (await targets()).some((t) => /^(chrome|edge):\/\/extensions\/shortcuts/.test(t.url))));
+    await reset({}); await sleep(200);
     check("locked settings are really disabled", await options.evaluate("['names','typing'].every(i=>document.getElementById(i).disabled)"));
 
     if (process.argv.includes("--shots")) {
@@ -383,6 +555,10 @@ try {
         }
         turnOn.sort((a, b) => a - b);
         console.log(`        one new message: median ${adds[0].toFixed(1)} ms, p95 ${adds[1].toFixed(1)} ms\n        turning masking on: median ${turnOn[3].toFixed(0)} ms, worst ${turnOn[5].toFixed(0)} ms`);
+        await reset({}); const checks = [];
+        for (let i = 0; i < 15; i++) checks.push(await ext.evaluate(`(async()=>{const [t]=await chrome.tabs.query({url:"${WA}*"});const a=performance.now();await chrome.tabs.sendMessage(t.id,{type:"wpp-get-status",requestId:1});return performance.now()-a})()`));
+        checks.sort((a, b) => a - b);
+        console.log(`        one live check, with messaging: median ${checks[7].toFixed(1)} ms, worst ${checks[14].toFixed(1)} ms`);
         if (!limited) continue;
         check("one new message stays under a 16 ms frame (p95)", adds[1], (n) => n < 16);
         // The goal is 100 ms, which a quiet PC reaches and a busy one does not.

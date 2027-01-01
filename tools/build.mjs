@@ -9,31 +9,23 @@ const ctx = vm.createContext({});
 vm.runInContext(readFileSync(path("content/selectors.js"), "utf8"), ctx);
 const S = ctx.WPPSelectors;
 
-// Solid mask: an opaque background fills the box, then every pixel becomes the
-// same grey. Nothing inside keeps a shape, and clicks still work.
-const BLOCK = `
-    background: #000 !important;
-    filter: brightness(0) invert(.55) !important;
-    clip-path: inset(0 round 6px) !important;
-    user-select: none !important;`;
-
-// Peek modes only change variables, so each selector needs few rules and
-// turning masking on stays fast in long chats.
-function rules(scope, selectors, kind) {
+// Peek modes and Presentation Mode only change variables, so each selector needs
+// few rules and turning masking on stays fast in long chats.
+//
+// Solid mask (Presentation Mode): an opaque background fills the box, then the
+// filter turns every pixel into the same grey. Nothing inside keeps a shape, and
+// clicks still work.
+function rules(scope, selectors, kind, { input = false } = {}) {
     const each = (prefix, suffix = "") => selectors.map((s) => `${prefix} ${s}${suffix}`).join(",\n");
-    const root = `html[data-wpp-layout="app"]${scope}`;
-    const plain = `${root}:not([data-wpp-present])`;
-    const solid = `${root}[data-wpp-present]:not([data-wpp-hold])`;
-    const solidHeld = `${root}[data-wpp-present][data-wpp-hold]`;
-    const away = ":not(:hover, :focus-within)";
+    const root = `html[data-wpp-layout]:not([data-wpp-layout="login"])${scope}`;
+    const select = input ? "" : " --wpp-select: none; user-select: var(--wpp-select) !important;";
+    const selectPeek = input ? "" : " --wpp-select: var(--wpp-peek-select);";
     return `
-${each(root)} { --wpp-m: 1; transition: none !important; }
-${each(plain)} { filter: var(--wpp-${kind}) !important; }
-${each(plain, ":hover")} { filter: var(--wpp-peek-${kind}) !important; transition: var(--wpp-peek-move) !important; }
-${each(`${plain}[data-wpp-hold]`, ":focus-within")} { filter: none !important; }
-${each(solid)},
-${each(solidHeld, away)} {${BLOCK}
-}
+${each(root)} { --wpp-m: 1;${select} filter: var(--wpp-${kind}) !important; transition: none !important; }
+${each(root, ":hover")} {${selectPeek} filter: var(--wpp-peek-${kind}) !important; transition: var(--wpp-peek-move) !important; }
+${each(`${root}[data-wpp-hold]`, ":focus-within")} { filter: none !important; }
+${each(`${root}[data-wpp-present]:not([data-wpp-hold])`)},
+${each(`${root}[data-wpp-present][data-wpp-hold]`, ":not(:hover, :focus-within)")} { background: #000 !important; clip-path: inset(0 round 6px) !important; }
 `;
 }
 
@@ -46,16 +38,22 @@ html {
     --wpp-peek-text: var(--wpp-text);
     --wpp-peek-media: var(--wpp-media);
     --wpp-peek-move: none;
+    --wpp-peek-select: none;
 }
-html:is([data-wpp-peek="hover"], [data-wpp-peek="delay"], [data-wpp-hold]) { --wpp-peek-text: none; --wpp-peek-media: none; }
+html[data-wpp-present] { --wpp-text: brightness(0) invert(.55); --wpp-media: brightness(0) invert(.55); }
+html:is([data-wpp-peek="hover"], [data-wpp-peek="delay"], [data-wpp-hold]) { --wpp-peek-text: none; --wpp-peek-media: none; --wpp-peek-select: text; }
 html[data-wpp-peek="hover"] { --wpp-peek-move: filter .12s ease; }
 html[data-wpp-peek="delay"]:not([data-wpp-hold]) { --wpp-peek-move: filter .12s ease .6s; }
+
+/* WhatsApp makes message text selectable by itself. Inside a mask it is not. */
+html[data-wpp-mode] :is(.selectable-text, .copyable-text) { user-select: var(--wpp-select, text) !important; }
 
 /* Until settings are read, show nothing. content.js always ends this. */
 html:not([data-wpp-ready]) body { visibility: hidden !important; }
 
-/* Full mode: stay covered until the page is recognised. */
-html[data-wpp-mode="full"]:not([data-wpp-layout]) #app { filter: blur(24px) !important; }
+/* Stay covered until the page is recognised, and whenever it no longer is. */
+html[data-wpp-mode]:not([data-wpp-layout]) body { filter: blur(24px) !important; user-select: none !important; }
+html[data-wpp-mode][data-wpp-present]:not([data-wpp-layout]) body { background: #000 !important; filter: brightness(0) invert(.55) !important; }
 
 /* Emergency cover. */
 html[data-wpp-cover] body { visibility: hidden !important; }
@@ -74,11 +72,13 @@ html[data-wpp-cover]::after {
     background: #0b1020;
 }
 
-/* Browser tooltips would show the full name over a masked one. */
-html[data-wpp-mode]:is([data-wpp-present], [data-wpp-peek="hold"], [data-wpp-peek="never"]):not([data-wpp-hold]) #app span[title] { pointer-events: none !important; }
+/* Browser tooltips would show the full name over a masked one. With plain hover
+   the name is already visible by then. */
+html[data-wpp-mode]:is([data-wpp-present], :not([data-wpp-peek="hover"])):not([data-wpp-hold]) #app span[title] { pointer-events: none !important; }
 `;
 css += rules('[data-wpp-mode="full"]', S.full, "text");
 css += rules('[data-wpp-mode="full"]', S.fullMedia, "media");
+css += rules('[data-wpp-on~="typing"]', S.typing, "text", { input: true });
 for (const [name, list] of Object.entries(S.custom)) {
     // Bubbles already hide their author.
     const scope = `[data-wpp-mode="custom"][data-wpp-on~="${name}"]`;

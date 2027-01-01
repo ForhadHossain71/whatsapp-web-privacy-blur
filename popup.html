@@ -59,6 +59,7 @@
 
         .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 8px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
         .seg button { padding: 7px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--text-2); background: none; border: 0; border-radius: 9px; }
+        .seg button:disabled { cursor: default; }
         .seg button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
 
         .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
@@ -82,6 +83,8 @@
         .chip[aria-pressed="true"] { color: var(--text); }
         .chip[aria-pressed="true"] svg, .chip[aria-pressed="true"] .chip-state { color: var(--c); }
         .chip-state { font-size: 10px; font-weight: 700; color: var(--muted); }
+        /* Chosen, but masking is off or paused: no colour, so it does not look active. */
+        .chips.idle .chip[aria-pressed="true"] svg, .chips.idle .chip[aria-pressed="true"] .chip-state { color: var(--muted); animation: none; }
         .row { padding: 9px 12px; }
         .footer { margin-top: 8px; }
 

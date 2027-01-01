@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "WA Privacy Pro",
-  "short_name": "WA Privacy",
+  "default_locale": "en",
+  "name": "__MSG_name__",
+  "short_name": "__MSG_shortName__",
   "version": "2.1.0",
   "minimum_chrome_version": "111",
-  "description": "Blur names, messages and media in your web chats, with a live check that the blur is really on. Not affiliated with WhatsApp or Meta.",
+  "description": "__MSG_description__",
   "author": "Forhad Hossain",
-  "homepage_url": "https://t.me/forhad71",
+  "homepage_url": "https://github.com/ForhadHossain71/whatsapp-web-privacy-blur",
   "permissions": ["storage", "scripting"],
   "host_permissions": ["https://web.whatsapp.com/*"],
   "icons": {
@@ -17,7 +18,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "WA Privacy Pro",
+    "default_title": "__MSG_name__",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png"
@@ -27,15 +28,15 @@
   "commands": {
     "toggle-masking": {
       "suggested_key": { "default": "Alt+X" },
-      "description": "Turn masking on or off"
+      "description": "__MSG_cmdMasking__"
     },
     "toggle-presentation": {
       "suggested_key": { "default": "Alt+P" },
-      "description": "Turn Presentation Mode on or off"
+      "description": "__MSG_cmdPresentation__"
     },
     "toggle-cover": {
       "suggested_key": { "default": "Alt+C" },
-      "description": "Cover or uncover the whole page now"
+      "description": "__MSG_cmdCover__"
     }
   },
   "options_ui": {

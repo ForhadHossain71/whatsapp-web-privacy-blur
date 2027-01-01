@@ -4,18 +4,20 @@
     if (globalThis.__wppRunning) return;
     globalThis.__wppRunning = true;
 
-    const { load, update, onChange, validate, effective, isPaused } = WPPSettings;
+    const { load, onChange, validate, effective, isPaused } = WPPSettings;
     const SEL = WPPSelectors;
     const root = document.documentElement;
     const VERSION = chrome.runtime.getManifest().version;
     const LAYOUT_TIMEOUT = 20000;
+    const GRACE = 10000;        // time for a new copy to take over after an update
+    const CHECK_LIMIT = 1000;   // items per region in one live check
 
     let settings = validate({});   // defaults mask everything
     let eff = effective(settings);
     let storageError = false;
     let away = false, holding = false, layout = "", stopped = false;
     let lastStatus = "", checkTimer = 0, pauseTimer = 0, idleTimer = 0;
-    const startedAt = Date.now();
+    let layoutSince = Date.now();
     const cleanups = [];
 
     const alive = () => {
@@ -28,8 +30,8 @@
 
     // ---- Flags ----------------------------------------------------------
     const COVER_TEXT = {
-        en: "Screen covered\nUse your cover shortcut or the extension button to uncover",
-        bn: "স্ক্রিন ঢাকা আছে\nখুলতে শর্টকাট বা এক্সটেনশন বাটন ব্যবহার করুন",
+        en: "Screen covered\nTo uncover: press your cover shortcut, or click the extension icon and choose Uncover.\nIt stays covered after a restart.",
+        bn: "স্ক্রিন ঢাকা আছে\nখুলতে: কভার শর্টকাট চাপুন, অথবা এক্সটেনশন আইকনে ক্লিক করে “খুলুন” বাছুন।\nব্রাউজার আবার চালু করলেও ঢাকা থাকবে।",
     };
     function flags() {
         const bn = settings.lang === "bn" || (settings.lang === "auto" && navigator.language.startsWith("bn"));
@@ -69,9 +71,25 @@
     }
 
     // ---- Page recognition -----------------------------------------------
-    function detectLayout() {
-        const next = document.querySelector(SEL.APP) ? "app" : document.querySelector(SEL.LOCK) ? "lock" : document.querySelector(SEL.LOGIN) ? "login" : layout;
-        if (next !== layout) { layout = next; writeFlags(); }
+    // Unknown means not recognised, and mask.css then covers the page. Nothing is
+    // remembered from an earlier layout. The two found elements are kept so that a
+    // busy page is not searched again on every change.
+    let lockEl = null, appEl = null;
+    const find = (selector, records) => {
+        if (!records) return document.querySelector(selector);
+        for (const r of records) for (const n of r.addedNodes) {
+            if (n.nodeType !== Node.ELEMENT_NODE) continue;
+            const hit = n.matches(selector) ? n : n.querySelector(selector);
+            if (hit?.isConnected) return hit;
+        }
+        return null;
+    };
+    function detectLayout(records) {
+        if (!lockEl?.isConnected) lockEl = find(SEL.LOCK, records);
+        if (!lockEl && !appEl?.isConnected) appEl = document.querySelector(SEL.APP);
+        const next = lockEl ? "lock" : appEl ? "app"
+            : document.querySelector(SEL.PASSWORD) ? "lock" : document.querySelector(SEL.LOGIN) ? "login" : "";
+        if (next !== layout) { layout = next; layoutSince = Date.now(); writeFlags(); }
     }
 
     // Safety net: text in a chat that no selector recognises is masked by itself.
@@ -94,8 +112,8 @@
     // Observer callbacks run before the browser paints, so nothing is delayed.
     const pageObserver = new MutationObserver((records) => {
         if (stopped) return;
-        detectLayout();
-        if (layout === "app" && wantsLooseText()) {
+        detectLayout(records);
+        if (layout !== "login" && wantsLooseText()) {
             for (const r of records) {
                 if (r.type === "characterData") coverLooseText(r.target);
                 else r.addedNodes.forEach((n) => { if (n.nodeType === 1 || n.nodeType === 3) coverLooseText(n); });
@@ -121,7 +139,8 @@
         if (holding !== value) { holding = value; writeFlags(); }
     }
     listen(window, "keydown", (e) => {
-        if (e.key === "Alt" && !e.ctrlKey && eff.mode !== "off" && eff.peek !== "never") { setHold(true); e.preventDefault(); }
+        // Alt belongs to the browser unless holding it is how this user peeks.
+        if (e.key === "Alt" && !e.ctrlKey && eff.mode !== "off" && eff.peek === "hold") { setHold(true); e.preventDefault(); }
         else if (holding && e.key !== "Tab") setHold(false);
     }, true);
     listen(window, "keyup", (e) => {
@@ -151,44 +170,80 @@
     listen(document, "visibilitychange", () => { if (document.hidden) setHold(false); else scheduleCheck(0); });
 
     // ---- Live check -------------------------------------------------------
-    // Asks the browser which visible items really carry the mask. Counts only.
-    const isMasked = (el) => getComputedStyle(el).getPropertyValue("--wpp-m").trim() === "1";
+    // Asks the browser which visible items are really hidden. Counts only.
     const onScreen = (el) => {
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
     };
-    function countText(region) {
-        const result = { items: 0, masked: 0 };
-        const walker = document.createTreeWalker(region, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (n) => {
-            if (n.nodeType === Node.TEXT_NODE) return n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
-            return n.matches("button, svg, nav, script, style") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
-        });
-        for (let seen = 0; seen < 1500 && result.items < 300 && walker.nextNode(); seen++) {
-            const el = walker.currentNode.parentElement;
-            if (!onScreen(el)) continue;
-            result.items++;
-            if (isMasked(el)) result.masked++;
-        }
-        return result;
-    }
-    function countParts(boxes) {
-        const result = { items: 0, masked: 0 };
-        for (const box of [...boxes].filter(onScreen).slice(0, 60)) {
-            if (!box.textContent.trim()) continue;
-            result.items++;
-            if (isMasked(box) || [...box.querySelectorAll("*")].some(isMasked)) result.masked++;
-        }
-        return result;
-    }
+    const hides = (s) => s.display !== "contents" && (/brightness\(0\)/.test(s.filter)
+        || parseFloat(/blur\(([\d.]+)px\)/.exec(s.filter)?.[1] ?? 0) >= 4
+        || s.visibility === "hidden" || s.opacity === "0");
+
     function measure() {
-        const list = document.querySelector("#pane-side"), chat = document.querySelector("#main");
-        const none = { items: 0, masked: 0 };
-        if (eff.mode === "full") return { list: list ? countText(list) : none, chat: chat ? countText(chat) : none };
-        const has = (c) => eff.categories.includes(c);
-        return {
-            list: list && (has("names") || has("previews")) ? countParts(list.querySelectorAll(SEL.ROW)) : none,
-            chat: chat && has("messages") ? countText(chat.querySelector(SEL.MSG_ROW)?.parentElement || chat) : none,
+        // What is known about an element: does it carry our marker, does a real
+        // effect hide it, and which element is the mask around it.
+        const known = new Map();
+        const look = (el) => {
+            let k = known.get(el);
+            if (k) return k;
+            const s = getComputedStyle(el), up = el.parentElement ? look(el.parentElement) : { marked: false, hidden: false, mask: null };
+            const marked = s.getPropertyValue("--wpp-m").trim() === "1";
+            k = { marked, hidden: up.hidden || hides(s), mask: marked ? up.mask || el : null };
+            known.set(el, k);
+            return k;
         };
+        // An item the user is peeking at is open on purpose, so it is not counted.
+        const peeked = (mask) => !!mask && (eff.peek === "hover" || eff.peek === "delay" ? mask.matches(":hover")
+            : eff.peek === "hold" && holding && mask.matches(":hover, :focus-within"));
+
+        const region = () => ({ items: 0, masked: 0, more: false });
+        const list = region(), chat = region(), seen = new Set();
+        const regionOf = (el) => (el.closest("#side, #pane-side") ? list : chat);
+        function count(el, to = regionOf(el)) {
+            if (to.more || seen.has(el) || !onScreen(el)) return;
+            seen.add(el);
+            const k = look(el);
+            if (peeked(k.mask)) return;
+            if (to.items === CHECK_LIMIT) { to.more = true; return; }
+            to.items++;
+            if (k.marked && k.hidden) to.masked++;
+        }
+        const countAll = (selector) => document.querySelectorAll(selector).forEach((el) => count(el));
+        function countText(start, to, skip) {
+            if (!start) return;
+            const walker = document.createTreeWalker(start, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (n) => {
+                if (n.nodeType === Node.TEXT_NODE) return n.data.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+                // Lines scrolled out of view are skipped whole, which keeps long chats cheap.
+                return n.matches(skip) || (n.matches(SEL.LINE) && !onScreen(n)) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+            });
+            while (!to.more && walker.nextNode()) count(walker.currentNode.parentElement, to);
+        }
+
+        const listEl = document.querySelector("#pane-side"), chatEl = document.querySelector("#main");
+        if (eff.mode === "full") {
+            countText(listEl, list, SEL.CONTROLS);
+            document.querySelectorAll(SEL.TEXT_REGIONS).forEach((el) => countText(el, chat, SEL.CONTROLS));
+            countAll(SEL.PICTURES);
+            countAll(SEL.TYPING);
+        } else {
+            const on = (c) => eff.categories.includes(c);
+            if (on("names") || on("previews")) for (const row of listEl?.querySelectorAll(SEL.ROW) ?? []) {
+                if (!onScreen(row)) continue;
+                // A part that is missing must mean the whole row is masked.
+                if (on("names")) count(row.querySelector(SEL.TITLE) ?? row, list);
+                if (on("previews")) count(row.querySelector(SEL.SECONDARY) ?? row, list);
+            }
+            if (on("names") && chatEl) {
+                const bar = chatEl.querySelector(SEL.HEADER_NAME) ?? chatEl.querySelector(SEL.HEADER_BAR);
+                if (bar) count(bar, chat);
+                chatEl.querySelectorAll(`${SEL.SUBTITLE}, ${SEL.AUTHOR}`).forEach((el) => count(el, chat));
+            }
+            if (on("messages")) countText(chatEl, chat, [SEL.CONTROLS, SEL.HEADER_BAR, ...(on("typing") ? [] : [SEL.TYPING])].join(", "));
+            if (on("media")) countAll(SEL.customMedia.media.join(", "));
+            if (on("avatars")) countAll(SEL.customMedia.avatars.join(", "));
+            if (on("typing")) countAll(SEL.TYPING);
+        }
+        return { list, chat };
     }
 
     function status() {
@@ -198,10 +253,11 @@
         if (eff.paused) return { ...as("paused"), pausedUntil: settings.pausedUntil };
         if (eff.mode === "off") return as("off");
         if (layout === "login" || layout === "lock") return as(layout);
-        if (layout !== "app") return as(Date.now() - startedAt > LAYOUT_TIMEOUT ? "unknown" : "applying");
+        if (layout !== "app") return as(Date.now() - layoutSince > LAYOUT_TIMEOUT ? "unknown" : "applying");
         base.coverage = measure();
         const { list, chat } = base.coverage;
         if (list.masked < list.items || chat.masked < chat.items) return as("limited");
+        if (list.more || chat.more) return as("partial");
         return as(list.items + chat.items ? "active" : "waiting");
     }
 
@@ -214,7 +270,7 @@
         checkAt = at;
         checkTimer = setTimeout(() => {
             checkTimer = 0;
-            if (!alive()) return shutdown();
+            if (!alive()) return retire();
             if (document.hidden && !mustCheck) return;   // background tab: skip page noise, not setting changes
             mustCheck = false;
             report();
@@ -236,19 +292,34 @@
     });
 
     // ---- Lifecycle ----------------------------------------------------------
-    // After an extension update a fresh copy takes over; masks stay on meanwhile.
-    function shutdown() {
+    // After an update a fresh copy takes over, and masks, flags and the hidden
+    // title stay for it. If none comes, the extension was removed or turned off:
+    // then everything is put back. "data-wpp-ready" stays, because Chrome keeps
+    // mask.css in the page and the sheet hides a page without that flag.
+    let retiring = 0;
+    function retire() {
+        if (!stopped && !retiring) retiring = setTimeout(() => shutdown(true), GRACE);
+    }
+    function shutdown(gone = false) {
         if (stopped) return;
         stopped = true;
         [pageObserver, flagObserver, titleObserver].forEach((o) => o.disconnect());
-        cleanups.forEach((fn) => fn());
-        [checkTimer, pauseTimer, idleTimer].forEach(clearTimeout);
+        cleanups.forEach((fn) => { try { fn(); } catch {} });
+        [checkTimer, pauseTimer, idleTimer, retiring].forEach(clearTimeout);
+        if (!gone) return;
+        for (const name of Object.keys(flags())) if (name !== "data-wpp-ready") root.removeAttribute(name);
+        root.style.removeProperty("--wpp-blur");
+        document.querySelectorAll("[data-wpp-auto]").forEach((el) => el.removeAttribute("data-wpp-auto"));
+        if (realTitle && document.title === "WhatsApp") document.title = realTitle;
     }
     document.dispatchEvent(new CustomEvent("wpp-takeover"));
-    listen(document, "wpp-takeover", shutdown);
+    listen(document, "wpp-takeover", () => shutdown());
+    const pulse = setInterval(() => { if (!alive()) retire(); }, 2000);
+    cleanups.push(() => clearInterval(pulse));
 
-    function start(loaded) {
-        if (loaded) settings = loaded;
+    let started = false;
+    function start() {
+        started = true;
         // Classes left by v2.0.0 in a tab that was open during the update.
         document.querySelectorAll(".blur-item, .blur-media").forEach((el) => el.classList.remove("blur-item", "blur-media"));
         detectLayout();
@@ -262,20 +333,26 @@
             hideTitle();
         };
         if (document.head) watchTitle(); else listen(document, "DOMContentLoaded", watchTitle, { once: true });
-        cleanups.push(onChange((next) => {
-            settings = next;
-            storageError = false;
-            if (!settings.awayOnBlur && !settings.idleSeconds) away = false;
-            apply();
-            resetIdle();
-        }));
     }
 
+    // A change that arrives during the first read is newer than that read.
+    let newer = false;
+    cleanups.push(onChange((next) => {
+        newer = true;
+        settings = next;
+        storageError = false;
+        if (!settings.awayOnBlur && !settings.idleSeconds) away = false;
+        if (!started) return;
+        apply();
+        resetIdle();
+    }));
     const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500));
-    const loading = load();
-    Promise.race([loading, timeout]).then(start, () => {
-        storageError = true;
-        start(null);
-        loading.then((s) => { settings = s; storageError = false; apply(); }, () => {});
+    const loading = load().then((s) => {
+        if (newer) return;
+        settings = s;
+        storageError = false;
+        if (started) { apply(); resetIdle(); }
     });
+    Promise.race([loading, timeout]).catch(() => { storageError = !newer; }).then(start);
+    loading.catch(() => {});
 })();
